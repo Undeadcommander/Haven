@@ -1,62 +1,129 @@
-# Haven 
+<div align="center">
 
-A lightweight home inventory app. Start with a living room, garage, and bathroom, add rooms and nested containers, and record exactly where each item belongs. Search by item name, notes, or location; a result opens and highlights the item in its container.
-<img width="2549" height="1352" alt="image" src="https://github.com/user-attachments/assets/6b31e5f2-07ca-4c4c-a894-7201c2567548" />
-## Multiple houses
+# Haven
 
-Run `npm run audit:house-deletion` for repeatable house-deletion performance and memory checks. Add `-- --depth=160` for the deep nesting stress fixture, or `-- --retention` for a focused dialog-retention probe. Reports are written to `test-results/audit/house-deletion.md` and `house-deletion-retention.md`, alongside raw JSON samples. These checks use isolated synthetic inventory and mocked or disabled account services.
+**Know where everything is.**
 
-Use the house picker in the header to switch houses or choose **Add house**. Give the new house a name, then add its rooms. The picker includes search for quickly finding a house in a long list and works on desktop and mobile. There is no fixed house-count limit; browser storage and account sync size limits still apply.
+A home inventory for every room, shelf, drawer and box, and exactly what's inside.
 
-Existing inventory stays in **My home**. Each house has its own rooms, nested containers, items, search results, and scan markers. The last selected house is remembered on this device separately for guest mode and each account. Switching houses does not change inventory or trigger a cloud save.
+Free · No account needed · Phone and computer
 
-To rename a house, switch to it, open the house picker, and choose **Rename house**. Edit the prefilled name and select **Save**. Names must be unique (ignoring case) and 1–80 characters long. Renaming preserves the house's rooms, items, scans, and current selection, and saves through the same device or account sync as other edits.
+### [Open Haven →](https://undeadcommander.github.io/Haven/)
 
-Backups include **all houses** and their locally available scan files. Restoring replaces the entire collection after confirmation; older single-home backups are still supported. Account sync includes every house, and copying device inventory into an account adds separate houses without mixing their contents into existing houses.
+[Get started](#get-started) · [Privacy](#privacy) · [Help](#help)
 
-To delete a house, switch to it and choose **Delete house** in the house picker or house editor. At least one other house must already exist; create another house first if deletion is disabled. Move rooms and their contents together to another house, or choose separate destinations for rooms, containers, and items. **Delete everything** requires a second confirmation and removes the house's rooms, items, scans, and pins. You must always keep at least one house.
+<img width="880" src="docs/screenshots/search.png" alt="Haven on a computer: searching for passport shows Passport and Birth certificates, both in Office / Desk / Top drawer">
 
-If guest inventory cannot be loaded, ordinary edits are blocked rather than replacing the saved value with sample data. Export saves the original raw metadata as a `haven-raw-recovery-*.json` file; it is not a full scan backup and may need repair before restoring. Reload retries loading, and an explicit, confirmed restore can replace the unreadable value. Browser history remembers house context, and existing room links select the house that owns the room.
+</div>
 
-<img width="506" height="383" alt="image" src="https://github.com/user-attachments/assets/8ad223e5-4a6c-42bc-94da-9089e9d264d3" />
+## Get started
 
-## Storage and performance
+1. Open **[Haven](https://undeadcommander.github.io/Haven/)**. Your home starts with a living
+   room, garage and bathroom. Rename them or add your own.
+2. Open a room and add containers: a closet, a shelf, a drawer, a box. Containers can go
+   inside other containers, as deep as you like.
+3. Add items and put them where they live. Add a note if it helps, like "in the blue folder".
 
-Inventory and marker metadata are stored in this browser's localStorage; binary scans are stored in IndexedDB, on this site's origin. Optional Google accounts sync inventory and scan markers. Guest mode stays local. Export JSON backups from the sidebar (or footer on mobile); restoring replaces the current inventory after confirmation. Clearing browser data removes the inventory. Storage failures are reported and changes are not silently accepted.
+That's it. Next time you can't find something, search for it.
 
-The 3D viewer uses Three.js, loaded only when a scan is opened. Room scanning needs no external scanning service or remote fonts. 3D scans from the webpage requires a device that supports OpenXR. 
+## Find anything in seconds
 
-## Themes and moving items
+Search by name, notes or location. Pick a result and Haven opens the exact drawer or box with
+the item highlighted, along with the full path to it: *Office / Desk / Top drawer*.
 
-Choose **Add item → Import existing item** or **Add a container → Import existing container** to move an existing entry into the current space. The picker shows full location paths. For items, you can change **Location** before opening the picker. Import moves the original; containers bring their nested contents and scans. Entries already directly in the destination are hidden, as are rooms and containers that would create a nesting loop. You can still create a new entry using the usual form.
+<p align="center">
+  <img width="240" src="docs/screenshots/phone-search.png" alt="Searching for passport on a phone, with two results and the path to each">
+  &nbsp;
+  <img width="240" src="docs/screenshots/phone-found.png" alt="The top drawer on a phone, with the passport highlighted above the birth certificates and a spare car key">
+  &nbsp;
+  <img width="240" src="docs/screenshots/phone-room.png" alt="A metal shelf in the garage on a phone, with its path, a Move container button, and a red toolbox inside it">
+</p>
 
-Use the color theme picker in the header to choose Light, Dark, OLED black, Dark grey, Rose, Aqua, Midnight, Plum, Linen, or Lavender. Midnight and Plum offer dark palettes; Linen and Lavender offer light palettes. OLED black uses a pure black page and card background. The initial theme follows the device setting; an explicit choice is remembered. Each item has a Move button that can transfer it into any room or nested container. Moving an item clears its scan markers because the old coordinates no longer describe its position.
+## Make it yours
 
-Use the **gear** on any container card or item row to change its name, description, color, and destination without opening the container. Container destinations show the full path and exclude the container itself and everything inside it. The **Move container** button is also available inside a container.
+- **Pictures:** pick a drawing for each room, container or item, or upload your own photo.
+- **Colors** for rooms, containers and items, so the red toolbox looks red.
+- **Ten themes,** from Light and Dark to OLED black, Rose and Lavender. Choose one at the top of
+  the page.
 
-With a mouse, drag a container card or item row onto another container, a room card, or a room under **MY ROOMS** in the sidebar. Breadcrumbs also accept drops into an ancestor. Valid destinations highlight during the drag; dropping elsewhere or pressing Escape cancels it. Gear settings provide the same moves for keyboard and touch users.
+## Things move. Haven keeps up.
 
-All items, nested containers, and their scans move together. Pins in scans outside the moved container are cleared because they describe its old position; pins in its own scans are preserved. Moving an item clears that item's scan pins. Item colors are saved with the inventory and included in backups and account sync; older inventories without item colors remain supported.
+- **On a computer,** drag an item or container onto another container, a room, or a room in
+  the sidebar.
+- **On a phone,** use the gear button on any card, or **Move container** inside a container.
+- **Moving a container moves everything in it.** The toolbox goes to the shed with all its
+  tools still inside.
+- **Import existing item** (under **Add item**) pulls something you already logged into the
+  room you're looking at.
 
-<img width="2544" height="1351" alt="image" src="https://github.com/user-attachments/assets/2da3cd66-d7bb-4a80-85a3-20e73f823655" />
+## More than one home
 
-## 3D room scans
+Keep a separate inventory for a cabin, an office, a storage unit or a parent's place. Use the
+house picker at the top to switch, search your houses, or **Add house**. Each house has its own
+rooms and search results.
 
-Open a room or container and choose **Add 3D scan**.
+<p align="center">
+  <img width="300" src="docs/screenshots/phone-houses.png" alt="The house picker on a phone, listing My home and Lake cabin, with Rename house and Delete house buttons">
+</p>
 
-- **Import scan** accepts self-contained GLB (embedded textures, without Draco/KTX2 compression) and OBJ geometry. Export GLBs as static meshes without morph targets; morph targets are rejected before loading to avoid unbounded render allocations. OBJ material sidecar files are not imported. Maximum file size: 30 MB; maximum geometry: two million vertex entries, including repeated indices and instances. GLB preflight also limits declared decoded buffers and accessor data to 128 MB combined, scene nodes to 10,000, and child nesting to 128 levels before model loading. One scan is stored per location.
-- **Scan with camera** requests an immersive WebXR AR session with CPU depth sensing and DOM overlay. It requires HTTPS, camera permission, and a compatible phone/browser that exposes those capabilities. Ordinary desktop webcams and browsers without WebXR depth sensing cannot create a depth scan. Import remains available on those devices.
-- Move slowly around the room, then choose **Finish scan**. Capture collects an untextured point cloud, with 3 cm sampling and a 200,000-point cap. This is experimental depth capture, not photogrammetry or a textured mesh reconstruction service. Tracking drift and device depth quality affect accuracy.
-- Drag to orbit, scroll/pinch to zoom, Shift-drag to pan. Right-click a surface to **Add item** or **Mark container**. On touch screens, select **Place marker**, then tap a surface. Select an existing item/container in this location's subtree or create a new one.
-- Click a dot to read details. Container markers open the actual container page, where more items and nested containers can be created. Removing a marker never deletes its inventory target. Replacing a scan clears that scan's old markers after the new file saves successfully.
-- Full JSON backups include scan files and markers. Old inventory-only backups still restore. Restore validates scan contents with the same parser used by the viewer, then stages files under new IDs before replacing inventory. A failed restore removes staged files and preserves the active inventory. Export assembles the backup in Blob parts to reduce temporary copies. Export and restore share a 250 MB limit; restore still parses the complete JSON file in memory.
+## See it in 3D (experimental)
 
-<img width="1309" height="981" alt="image" src="https://github.com/user-attachments/assets/687a67ec-a2f6-4a55-b707-ef633cf88823" />
+Open a room or container and choose **Add 3D scan**. Then right-click (or tap **Place marker**
+on a touch screen) to pin items and containers right where they sit.
 
-## Google sign-in and account sync
+- **Import scan:** GLB or OBJ files up to 30 MB, made with another 3D scanning app. One scan
+  per room or container.
+- **Scan with camera:** captures depth on a phone and browser that support AR depth sensing
+  (WebXR). Many phones and browsers don't support it yet. If yours doesn't, import a scan
+  instead.
 
-Use **Sign in → Continue with Google** to create or access an account. Existing guest data is copied only through the explicit **Copy device inventory to account** action. If a copy fails before its inventory is saved, its staged scan files are removed. Account status reports pending, saving, saved, failed, and conflicting changes. Each account has a separate local cache; scan files remain on the originating device and can be transferred through backups.
+Moving an item somewhere else clears its pin on the old scan, since it isn't there anymore.
 
-### Account deletion
+## Privacy
 
-Deletion requires a fresh Google verification and removes the Haven authentication account, all Firestore inventory chunks (including older snapshots), the profile, and that account's local cache, recovery copy, and scan files on this browser. The Google account, separate guest inventory, other accounts, downloaded backups, and local copies on other devices are not deleted.
+- **Without an account,** your inventory stays in this browser on this device.
+- **Sign in with Google** to use Haven on more than one device. Your inventory, including your
+  photos, is stored in Haven's cloud database (Google Firebase) so it can sync. It isn't
+  end-to-end encrypted.
+- **3D scan files never leave the device** where you added them, even when you're signed in.
+  Use a backup to move them.
+- **Backups:** **Export a backup** saves everything, including houses and scans, to a file
+  you keep. **Restore a backup** brings it back. It replaces what's there, so Haven asks first.
+- **Delete your account** at any time from the account menu. It removes your Haven account
+  and its synced inventory. Your Google account, backup files you saved, and copies on other
+  devices aren't deleted.
+- No ads and no analytics.
+
+## Help
+
+### Do I need an account?
+
+No. Without one, everything stays in the browser you're using. Sign in only if you want your
+inventory on more than one device. If you've already been using Haven without an account,
+choose **Copy device inventory to account** after signing in.
+
+### What happens if I clear my browser data?
+
+Without an account, clearing your browser's data for this site deletes your inventory.
+**Export a backup** now and then so you can restore it.
+
+### How do I move to a new phone or computer?
+
+If you're signed in, sign in on the new device and your inventory is there, photos included.
+3D scans don't sync, so for those, **Export a backup** on the old device and **Restore a backup** on the new
+one. Without an account, a backup moves everything.
+
+### Why can't I scan with my camera?
+
+Camera scanning needs a phone and browser with AR depth sensing, which many don't have yet.
+You can still make a scan with another app and import it as a GLB or OBJ file.
+
+### Haven says "Saved data could not be loaded"
+
+Don't clear your browser data. Haven pauses editing so nothing gets overwritten. Reload the
+page first. If that doesn't help, **Export a backup** still saves a raw copy of
+your inventory (without 3D scans). Keep that file and [open an issue](https://github.com/Undeadcommander/Haven/issues).
+
+### Something else?
+
+[Open an issue](https://github.com/Undeadcommander/Haven/issues) and tell us what happened.
