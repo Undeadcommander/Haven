@@ -19,9 +19,9 @@ The optional `firestore.indexes.json` exclusion keeps the inventory JSON payload
 
 ## What syncs
 
-- Rooms, containers, items, descriptions, scan metadata, and marker positions sync privately to the Google account.
+- Rooms, containers, items, descriptions, pictures and uploaded photos, scan metadata, and marker positions sync privately to the Google account.
 - **Binary 3D scan files stay in IndexedDB on the device that captured/imported them.** They are not uploaded to Firestore or Cloud Storage. On another device, the app explains that the model is not present; the inventory and marker target information remain accessible. Transfer a full exported backup to bring the model to another device. Scan replacement deliberately clears old markers, so use a full backup to preserve exact coordinates.
-- Guest inventory remains in localStorage on that browser. Merely opening the URL on another device does not transfer it. Every new guest starts with the same empty Living room template, not another person's saved data.
+- Guest inventory remains in localStorage on that browser. Merely opening the URL on another device does not transfer it. Every new guest starts with the same three empty rooms (Living room, Garage and Bathroom), not another person's saved data.
 - Account inventory is separate from guest inventory. **Account → Copy device inventory to account** copies guest data additively and remaps IDs; this is never automatic. Scan files are copied into that account's local device cache, not uploaded.
 - Signing in to the same Google account on multiple devices intentionally shows the same account inventory. Signing out returns to that browser's guest inventory. Account caches and unsynced edits remain on their original device; clearing browser data erases them.
 
