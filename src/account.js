@@ -1,6 +1,6 @@
 import config from "./firebase-config.json";
 import { AccountSync, accountKey, mergeGuestInventory } from "./account-sync.js";
-import { withInventoryWriteLock } from "./inventory-write-lock.js";
+import { forgetInventoryWrites, withInventoryWriteLock } from "./inventory-write-lock.js";
 import { openAccountDeletion } from "./account-deletion.js";
 import { deletionKey } from "./delete-account-data.js";
 import { initialState, validState } from "./store.js";
@@ -26,25 +26,54 @@ const escape = (s) =>
         c
       ],
   );
+// With no saved sign-in, this device's inventory can be edited before Firebase,
+// a large download, has arrived to confirm that nobody is signed in. Firebase
+// keeps its user under its own prefix, but moves it away for a moment as it
+// starts, so Haven also leaves a note of its own.
+const signedInKey = "haven-signed-in";
+function hasSavedSignIn() {
+  try {
+    return Object.keys(localStorage).some((key) => key === signedInKey || key.startsWith("firebase:authUser:"));
+  } catch { return true; }
+}
+function rememberSignIn(signedIn) {
+  try {
+    if (signedIn) localStorage.setItem(signedInKey, "yes");
+    else localStorage.removeItem(signedInKey);
+  } catch {}
+}
+// Reading `localStorage` itself fails where the browser blocks it. The page must
+// still open then, and say that nothing can be saved.
+function deviceStorage() {
+  try { return localStorage; } catch {
+    const refuse = () => { throw Error("Browser storage is unavailable."); };
+    return { getItem: () => null, setItem: refuse, removeItem: refuse };
+  }
+}
 export function setupAccount(api) {
   let user = null,
     service = null,
-    ready = !configured,
+    ready = !configured || !hasSavedSignIn(),
     problem = "",
     dialog = null,
     deletionFlow = null,
     authEpoch = 0,
-    copyingGuest = false;
+    copyingGuest = false,
+    authKnown = false,
+    // True until Firebase answers or turns out to be unavailable.
+    checkingSignIn = configured,
+    // Until the first sign-in check settles, loading an inventory is not a switch.
+    starting = configured;
   let guestValue = api.guestSnapshot;
   if (guestValue === undefined) {
     try { guestValue = localStorage.getItem("haven-inventory"); } catch {}
   }
   const sync = new AccountSync({
-    storage: localStorage,
+    storage: deviceStorage(),
     remote: {},
     replace: (inventory, uid) => {
       setAssetScope(uid);
-      api.replace(inventory);
+      api.replace(inventory, { keepPage: starting });
     },
     notify: update,
   });
@@ -82,10 +111,16 @@ export function setupAccount(api) {
       }
     }, delay);
   }
+  // A failed connection stays on show until everything has reached the account.
+  let syncFailed = false;
   function update() {
+    if (!user || sync.status === "synced") syncFailed = false;
+    else if (sync.status === "error") syncFailed = true;
+    const unsynced = !!user && syncFailed && ["pending", "saving", "connecting"].includes(sync.status);
     scheduleAssetCleanup();
     if (sync.status === "stale" && ready) authEpoch++;
     if (["deleting", "stale"].includes(sync.status)) ready = false;
+    if (user && ["synced", "pending", "conflict", "error", "deleting", "stale"].includes(sync.status)) starting = false;
     document.querySelectorAll("[data-account]").forEach((b) => {
       b.hidden = !!user;
     });
@@ -121,22 +156,45 @@ export function setupAccount(api) {
       );
     document.querySelectorAll("[data-account-status]").forEach((el) => {
       el.hidden = !user && !problem;
-      el.className = `account-status ${sync.status}`;
+      el.className = `account-status ${sync.status}${problem || unsynced ? " problem" : ""}`;
       el.textContent =
         problem ||
         (user
           ? `${user.displayName || "Your account"} · ${sync.message || "Connected"}`
           : "");
+      if (user && (unsynced || problem || ["conflict", "error", "stale", "deleting"].includes(sync.status))) {
+        const review = document.createElement("button");
+        review.className = "secondary";
+        review.textContent = sync.status === "conflict" ? "Review versions" : "Open account";
+        review.onclick = openDialog;
+        el.append(review);
+      }
     });
     if (dialog?.open) paintDialog();
   }
+  // Whether the first sign-in answer is "nobody", with nothing to load or close.
+  function isStillGuest(next) {
+    try {
+      return !next && !authKnown && !api.storageIssue?.() && localStorage.getItem("haven-inventory") === guestValue;
+    } catch { return false; }
+  }
   async function authChanged(next) {
+    checkingSignIn = false;
+    rememberSignIn(next);
+    if (isStillGuest(next)) {
+      authKnown = true;
+      starting = false;
+      ready = true;
+      update();
+      return;
+    }
     const epoch = ++authEpoch;
+    if (authKnown) starting = false;
+    authKnown = true;
     ready = false;
     problem = "";
     dialog?.close();
     document.querySelector(".scan-dialog")?.close();
-    document.querySelector("#editor")?.close();
     user = next;
     if (user) {
       const uid = user.uid;
@@ -145,13 +203,15 @@ export function setupAccount(api) {
       setAssetScope(uid);
     } else {
       await sync.select(null);
+      if (epoch !== authEpoch) return;
       setAssetScope(null);
       try {
-        api.replace(guest(true));
+        api.replace(guest(true), { keepPage: starting });
       } catch (error) {
         problem = error.message;
         api.replace(initialState(), { storageIssue: "Saved data could not be loaded. Editing is paused to protect it. Export the raw saved data, reload to retry, or restore a backup." });
       }
+      starting = false;
     }
     if (epoch !== authEpoch) return;
     ready = !["deleting", "stale"].includes(sync.status);
@@ -167,6 +227,7 @@ export function setupAccount(api) {
           service.watchAuth(authChanged);
         } catch {
           ready = true;
+          checkingSignIn = false;
           problem =
             "Account connection is unavailable. You can continue using this device.";
           update();
@@ -176,7 +237,7 @@ export function setupAccount(api) {
   function paintDialog() {
     if (!dialog?.open) return;
     if (!user) {
-      dialog.innerHTML = `<div class="modal-heading"><div><div class="eyebrow">YOUR HOME, WHEREVER YOU ARE</div><h2>Welcome to Haven</h2></div><button class="icon-button" data-account-close aria-label="Close account">✕</button></div><p class="modal-description">Sign up or sign in with Google to access your rooms, items, containers, and markers on your other devices.</p><button class="google-signin" data-google ${!configured || !ready || !service ? "disabled" : ""}><span aria-hidden="true">G</span> Continue with Google</button><p class="account-message" role="status">${escape(!configured ? "Account sign-in is not available yet. You can keep using this device and export backups." : !ready ? "Connecting…" : problem || "Your device inventory stays separate. Scan files stay on this device; rooms, items, and markers sync.")}</p><button class="text-button" data-account-close>Continue on this device</button>`;
+      dialog.innerHTML = `<div class="modal-heading"><div><h2>Welcome to Haven</h2></div><button class="icon-button" data-account-close aria-label="Close account">✕</button></div><p class="modal-description">Sign up or sign in with Google to access your rooms, items, containers, and markers on your other devices.</p><button class="google-signin" data-google ${!configured || !ready || !service ? "disabled" : ""}><span aria-hidden="true">G</span> Continue with Google</button><p class="account-message" role="status">${escape(!configured ? "Account sign-in is not available yet. You can keep using this device and export backups." : problem || (!ready || !service ? "Connecting…" : "Your device inventory stays separate. Scan files stay on this device; rooms, items, and markers sync."))}</p><button class="text-button" data-account-close>Continue on this device</button>`;
       dialog.querySelector("[data-google]").onclick = async () => {
         problem = "";
         const b = dialog.querySelector("[data-google]");
@@ -189,7 +250,7 @@ export function setupAccount(api) {
         }
       };
     } else {
-      dialog.innerHTML = `<div class="modal-heading"><div><div class="eyebrow">YOUR HAVEN ACCOUNT</div><h2>${escape(user.displayName || "Your account")}</h2></div><button class="icon-button" data-account-close aria-label="Close account">✕</button></div><p class="account-email">${escape(user.email || "")}</p><p class="account-message ${sync.status}" role="status">${escape(problem || sync.message || "Connected")}</p>${sync.status === "conflict" ? '<div class="conflict-options"><p>Both versions are safe. Choosing one replaces the other account version. A recovery copy of this device’s inventory will be kept here.</p><button class="secondary" data-use-cloud>Use account version</button><button class="secondary" data-use-local>Use this device’s version</button></div>' : '<button class="secondary" data-retry>Sync now</button>'}<div class="account-actions"><button class="secondary" data-copy-guest>Copy device inventory to account</button><button class="text-button" data-recovery>Export recovery copy</button><button class="text-button" data-signout>Sign out</button></div><p class="scan-muted">Rooms, items, and markers sync privately with your Google account. Large scan files stay on this device. Signing out returns to your guest inventory.</p>`;
+      dialog.innerHTML = `<div class="modal-heading"><div><h2>${escape(user.displayName || "Your account")}</h2></div><button class="icon-button" data-account-close aria-label="Close account">✕</button></div><p class="account-email">${escape(user.email || "")}</p><p class="account-message ${sync.status}" role="status">${escape(problem || sync.message || "Connected")}</p>${sync.status === "conflict" ? '<div class="conflict-options"><p>Both versions are safe. Choosing one replaces the other account version. A recovery copy of this device’s inventory will be kept here.</p><button class="secondary" data-use-cloud>Use account version</button><button class="secondary" data-use-local>Use this device’s version</button></div>' : '<button class="secondary" data-retry>Sync now</button>'}<div class="account-actions"><button class="secondary" data-copy-guest>Copy device inventory to account</button><button class="text-button" data-recovery>Export recovery copy</button><button class="text-button" data-signout>Sign out</button></div><p class="scan-muted">Rooms, items, and markers sync privately with your Google account. Large scan files stay on this device. Signing out returns to your guest inventory.</p>`;
       dialog
         .querySelector("[data-retry]")
         ?.addEventListener("click", () => sync.retry());
@@ -344,6 +405,7 @@ export function setupAccount(api) {
           localStorage.removeItem(accountKey(uid));
           localStorage.removeItem(`haven-recovery:${uid}`);
           localStorage.removeItem(deletionKey(uid));
+          await forgetInventoryWrites(accountKey(uid));
         } catch (error) {
           if (localStorage.getItem(deletionKey(uid))) {
             problem = "Deletion did not finish. Some data may already be removed. Sync stays paused; retry Delete account to finish.";
@@ -389,6 +451,7 @@ export function setupAccount(api) {
         .forEach((b) => (b.onclick = openDialog));
       update();
     },
+    open: openDialog,
     get authEpoch() {
       return authEpoch;
     },
@@ -410,7 +473,8 @@ export function setupAccount(api) {
           throw new DOMException("The account, inventory, or view changed before this save finished.", "AbortError");
         if (sync.status === "deleting")
           throw Error("Account deletion is unfinished. Open Account → Delete account to finish.");
-        if (!ready) throw Error("Your account is still loading. Please try again in a moment.");
+        // Someone may have signed in from another tab since this page opened.
+        if (!ready || (checkingSignIn && hasSavedSignIn())) throw Error("Your account is still loading. Please try again in a moment.");
         if (!user && api.storageIssue?.() && !replaceUnreadable)
           throw Error("Editing is paused to protect unreadable saved data. Export raw recovery data, reload, or explicitly restore a backup first.");
       };
@@ -424,6 +488,8 @@ export function setupAccount(api) {
             throw Error("This device inventory changed in another tab. Reload this tab before editing further.");
           localStorage.setItem("haven-inventory", value);
           guestValue = value;
+          // A restored backup takes the place of data that could not be read.
+          if (replaceUnreadable) problem = "";
           onCommitted();
         });
       }

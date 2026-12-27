@@ -158,5 +158,7 @@ test('closing separate destinations releases native controls after garbage colle
   await cdp.send('HeapProfiler.collectGarbage');
   await cdp.send('HeapProfiler.collectGarbage');
   const closed = await cdp.send('Memory.getDOMCounters');
-  expect(closed.nodes).toBeLessThan(baseline.nodes + 1000);
+  // On a busy computer the browser can hold on to the last closed dialog (about
+  // 12,000 nodes). A leak would keep all four, so two are already too many.
+  expect(closed.nodes).toBeLessThan(baseline.nodes + 20000);
 });

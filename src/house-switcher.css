@@ -1,10 +1,10 @@
 .house-switcher {
   position: relative;
-  flex: 0 1 320px;
+  flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
-  color: var(--ink, #293e35);
-  font-size: 12px;
+  color: var(--ink);
+  font-size: 13px;
 }
 
 .house-switcher [hidden] {
@@ -18,8 +18,7 @@
   min-width: 0;
 }
 
-.house-switcher button,
-.house-switcher input {
+.house-switcher :where(button, input) {
   box-sizing: border-box;
   font: inherit;
   color: inherit;
@@ -35,25 +34,21 @@
   gap: 8px;
   min-height: 44px;
   padding: 9px 10px;
-  border: 1px solid var(--line, #dce3d7);
-  border-radius: 7px;
-  background: var(--surface, #fff);
+  border: 0;
+  border-radius: 8px;
+  background: none;
   cursor: pointer;
   text-align: start;
 }
 
 .house-switcher__trigger {
-  flex: 1 1 auto;
   min-width: 0;
   max-width: 220px;
-  padding-inline: 14px;
-}
-
-.house-switcher .house-switcher__add {
-  flex: 0 0 auto;
-  justify-content: center;
-  padding-inline: 14px;
-  white-space: nowrap;
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 8px;
+  background: var(--surface-soft);
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -75,9 +70,7 @@
 }
 
 .house-switcher__icon {
-  flex: 0 0 17px;
-  width: 17px;
-  height: 17px;
+  display: none;
 }
 
 .house-switcher__chevron-up,
@@ -91,7 +84,7 @@
 
 .house-switcher__panel {
   position: fixed;
-  z-index: 30;
+  z-index: 60;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -99,16 +92,16 @@
   max-height: min(440px, calc(100dvh - 24px));
   padding: 12px;
   overflow: auto;
-  border: 1px solid var(--line, #dce3d7);
-  border-radius: 10px;
-  background: var(--surface, #fff);
-  box-shadow: 0 12px 32px #0003;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-lg);
 }
 
 .house-switcher__search-label {
   flex-shrink: 0;
   margin-bottom: 7px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -119,22 +112,22 @@
   min-height: 44px;
   margin: 0;
   padding: 10px 12px;
-  border: 1px solid var(--line, #dce3d7);
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background: var(--input, #fbfcf9);
+  background: var(--input);
   font-size: 16px;
 }
 
 .house-switcher__search::placeholder {
-  color: var(--muted-ink, #687b65);
+  color: var(--muted-ink);
   opacity: 1;
 }
 
 .house-switcher__status {
   flex-shrink: 0;
   margin: 9px 0;
-  color: var(--muted-ink, #687b65);
-  font-size: 12px;
+  color: var(--muted-ink);
+  font-size: 13px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -157,19 +150,27 @@
 .house-switcher__option {
   width: 100%;
   min-width: 0;
-  border-color: transparent;
   font-size: 13px;
 }
 
+.house-switcher__add,
 .house-switcher__rename,
 .house-switcher__delete {
   flex-shrink: 0;
-  justify-content: center;
-  margin-top: 9px;
+  min-height: 40px;
+  font-size: 13px;
+}
+
+.house-switcher__add {
+  margin-top: 6px;
+}
+
+.house-switcher .house-switcher__delete {
+  color: var(--danger);
 }
 
 .house-switcher__option[aria-current="true"] {
-  background: var(--surface-soft, #f0f3ec);
+  background: var(--surface-soft);
   font-weight: 600;
 }
 
@@ -183,7 +184,7 @@
 }
 
 .house-switcher button:hover {
-  background: var(--hover, #e3e9dd);
+  background: var(--hover);
 }
 
 .house-switcher button:disabled {
@@ -193,101 +194,21 @@
 
 .house-switcher button:focus-visible,
 .house-switcher input:focus-visible {
-  outline: 2px solid var(--accent, #294d3f);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-header:has(> .house-switcher) {
-  display: grid;
-  grid-template-columns: minmax(260px, 1fr) minmax(0, 470px) minmax(260px, 1fr);
-}
-
-header:has(> .house-switcher) > .search-wrap {
-  width: 100%;
-  justify-self: center;
-}
-
-@media (max-width: 1180px) {
-  header:has(> .house-switcher) {
-    grid-template-columns: minmax(0, 1fr) auto;
-    height: auto;
-    gap: 10px 25px;
-    padding-block: 12px;
-  }
-
-  header:has(> .house-switcher) > .search-wrap {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    max-width: 470px;
+/* In a short window the whole panel scrolls, so the list keeps its rows. */
+@media (max-height: 520px) {
+  .house-switcher__list {
+    flex-shrink: 0;
+    max-height: none;
+    overflow: visible;
   }
 }
 
-@media (max-width: 760px) {
-  header:has(> .house-switcher) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    height: auto;
-    min-height: 72px;
-    gap: 10px;
-    padding: 12px;
-  }
-
-  header > .house-switcher {
-    width: 100%;
-  }
-
-  header:has(> .house-switcher) > .search-wrap {
-    width: 100%;
-    min-width: 0;
-    gap: 7px;
-  }
-
-  header:has(> .house-switcher) > .search-wrap > kbd {
-    display: none;
-  }
-
-  header:has(> .house-switcher) > .header-right {
-    min-width: 0;
-    gap: 6px;
-  }
-
-  header:has(> .house-switcher) .theme-picker {
-    width: 104px;
-    padding-inline: 8px;
-    appearance: auto;
-  }
-
-  header:has(> .house-switcher) .theme-control > .icon {
-    display: none;
-  }
-
-  .house-switcher {
-    flex-basis: 190px;
-    font-size: 11px;
-  }
-
-  .house-switcher__controls {
-    gap: 8px;
-  }
-
+@media (max-width: 480px) {
   .house-switcher__trigger {
-    max-width: none;
-  }
-
-  .house-switcher__trigger,
-  .house-switcher .house-switcher__add {
-    gap: 7px;
-    padding-inline: 10px;
-  }
-
-  .house-switcher__icon {
-    display: none;
-  }
-}
-
-@media (max-width: 540px) {
-  header > .house-switcher,
-  header:has(> .house-switcher) > .header-right {
-    grid-column: 1 / -1;
+    max-width: 150px;
   }
 }

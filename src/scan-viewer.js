@@ -1,8 +1,10 @@
+import { newId } from "./new-id.js";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { getAsset, putAsset, deleteAsset, commitAssets } from "./scan-storage.js";
 import { createIndex, descendants } from "./store.js";
 import { captureDepth } from "./capture-depth.js";
+import { focusWindow, isTouch } from "./ui.js";
 import "./scan.css";
 import { readObject, disposeObject } from "./scan-model.js";
 
@@ -20,9 +22,10 @@ export async function openScanViewer(locationId, api) {
   const dialog = document.createElement("dialog");
   dialog.className = "scan-dialog";
   dialog.setAttribute("aria-label", `3D scan of ${location.name}`);
-  dialog.innerHTML = `<div class="scan-heading"><div><div class="eyebrow">YOUR SPACE, IN THREE DIMENSIONS</div><h2>${esc(location.name)}</h2></div><button class="secondary" data-close-scan>Close scan</button></div><div class="scan-toolbar"><button class="primary" data-import-scan>Import scan</button><button class="secondary" data-capture-scan>Scan with camera</button><button class="secondary" data-place-marker disabled>Place marker</button><button class="secondary" data-reset-camera disabled>Reset view</button><button class="text-button" data-remove-scan hidden>Remove scan</button></div><p class="scan-help">Drag to orbit · Scroll or pinch to zoom · Shift-drag to pan · Right-click a surface to add an item or container. On touch screens, choose Place marker, then tap a surface.</p><p class="scan-help camera-note">Camera capture creates an untextured depth point cloud and requires a WebXR depth-enabled phone. For a textured room, import a GLB scan.</p><div class="scan-status" role="status"></div><div class="scan-workspace"><div class="scan-stage"><div class="scan-empty"><span class="scan-empty-symbol">◇</span><h3>Put your things on the map.</h3><p>Import a room scan as a self-contained GLB or OBJ (up to 30 MB). Or capture a depth scan using a compatible WebXR phone.</p><p>Scans stay on this device. Export a backup to keep a copy.</p></div><div class="scan-dots"></div><div class="scan-context" hidden></div></div><aside class="scan-panel"></aside></div><input type="file" accept=".glb,.obj" data-scan-file hidden>`;
+  dialog.innerHTML = `<div class="scan-heading"><div><h2>${esc(location.name)}</h2></div><button class="secondary" data-close-scan>Close scan</button></div><div class="scan-toolbar"><button class="primary" data-import-scan>Import scan</button><button class="secondary" data-capture-scan>Scan with camera</button><button class="secondary" data-place-marker disabled>Place marker</button><button class="secondary" data-reset-camera disabled>Reset view</button><button class="text-button" data-remove-scan hidden>Remove scan</button></div><p class="scan-help">${isTouch() ? "Drag to turn · Pinch to zoom · Drag with two fingers to move. To add an item or container, tap Place marker, then tap a surface." : "Drag to orbit · Scroll or pinch to zoom · Shift-drag to pan · Right-click a surface to add an item or container. On touch screens, choose Place marker, then tap a surface."}</p><p class="scan-help camera-note">Camera capture creates an untextured depth point cloud and requires a WebXR depth-enabled phone. For a textured room, import a GLB scan.</p><div class="scan-status" role="status"></div><div class="scan-workspace"><div class="scan-stage"><div class="scan-empty"><span class="scan-empty-symbol">◇</span><h3>Put your things on the map.</h3><p>Import a room scan as a self-contained GLB or OBJ (up to 30 MB). Or capture a depth scan using a compatible WebXR phone.</p><p>Scans stay on this device. Export a backup to keep a copy.</p></div><div class="scan-dots"></div><div class="scan-context" hidden></div></div><aside class="scan-panel"></aside></div><input type="file" accept=".glb,.obj" data-scan-file hidden>`;
   document.body.append(dialog);
   dialog.showModal();
+  focusWindow(dialog);
   const stage = dialog.querySelector(".scan-stage"),
     panel = dialog.querySelector(".scan-panel"),
     dots = dialog.querySelector(".scan-dots"),
@@ -312,7 +315,7 @@ export async function openScanViewer(locationId, api) {
             `<button data-marker-id="${esc(m.id)}"><span class="marker-key ${m.kind}">${m.kind === "container" ? "▣" : "●"}</span><span>${esc(targetOf(m)?.name || "Missing item")}<small>${m.kind === "container" ? "Container" : "Item"}</small></span></button>`,
         )
         .join("") ||
-      '<p class="scan-muted">Right-click a surface to place your first marker. Each dot opens the details of an item or container.</p>'
+      `<p class="scan-muted">${isTouch() ? "Tap Place marker, then a surface, to add your first marker." : "Right-click a surface to place your first marker."} Each dot opens the details of an item or container.</p>`
     }</div><div class="scan-privacy">Stored in your browser · Included in full backups</div>`;
     panel
       .querySelectorAll("[data-marker-id]")
@@ -457,7 +460,7 @@ export async function openScanViewer(locationId, api) {
           form.elements.name.focus();
           return;
         }
-        targetId = crypto.randomUUID();
+        targetId = newId();
         if (kind === "item")
           next.items = [
             ...s.items,
@@ -497,7 +500,7 @@ export async function openScanViewer(locationId, api) {
         }
       }
       const marker = {
-        id: crypto.randomUUID(),
+        id: newId(),
         scanId: active.id,
         kind,
         targetId,
@@ -537,13 +540,13 @@ export async function openScanViewer(locationId, api) {
       if (!ensureCurrentScan(expected))
         throw Error("This scan changed. Reopen it before importing a replacement.");
       init(); // Confirm graphics support before replacing a previous scan.
-      assetId = crypto.randomUUID();
+      assetId = newId();
       await putAsset(assetId, blob, openScope, { staged: true });
       if (!ensureCurrentScan(expected))
         throw Error("This scan changed. The replacement was not saved.");
       const s = api.getState(),
         previous = scan(),
-        entry = { id: crypto.randomUUID(), assetId, locationId, name, format };
+        entry = { id: newId(), assetId, locationId, name, format };
       const next = {
         ...s,
         scans: [
@@ -567,7 +570,7 @@ export async function openScanViewer(locationId, api) {
       await commitAssets([assetId], openScope).catch(() => {});
       if (!ensureCurrentScan(entry)) return;
       if (previous) deleteUnusedAsset(previous.assetId);
-      tell(`Loaded ${name}. Right-click a surface to place a marker.`);
+      tell(`Loaded ${name}. ${isTouch() ? "Tap Place marker, then a surface, to add a marker." : "Right-click a surface to place a marker."}`);
     } catch (error) {
       disposeObject(object);
       if (assetId && !api.getState().scans?.some((s) => s.assetId === assetId))

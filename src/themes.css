@@ -1,324 +1,99 @@
-/* Every surface, including the add-room/container tile, shares these tokens. */
+/* Four themes. Every surface in the app reads these tokens. */
 :root {
   color-scheme: light;
-  --page: #fafbf8;
+  --page: #f7f8f5;
   --surface: #ffffff;
-  --surface-soft: #f0f3ec;
-  --header: #fdfefb;
-  --ink: #293e35;
-  --muted-ink: #687b65;
-  --input: #fbfcf9;
-  --accent: #294d3f;
+  --surface-soft: #eef2ea;
+  --surface-raised: #ffffff;
+  --ink: #1d3129;
+  --muted-ink: #52655a;
+  --input: #f9faf7;
+  --accent: #224638;
   --on-accent: #ffffff;
-  --accent-hover: #38614c;
-  --hover: #e3e9dd;
-  --line: #dce3d7;
-  --scan-bg: #e8eee3;
+  --accent-hover: #2f5b49;
+  --accent-soft: #e2ece6;
+  --hover: #e5ebe0;
+  --line: #d8e0d4;
+  --line-strong: #b9c7b3;
+  --grid-line: rgb(34 70 56 / 0.09);
+  --scan-bg: #e7eee4;
   --warning-bg: #fff2d4;
-  --warning-ink: #76501f;
-  --green: var(--accent);
-  background: var(--page);
-  color: var(--ink);
+  --warning-ink: #724b18;
+  --danger: #a52b26;
+  --shadow-sm: 0 1px 2px rgb(20 38 28 / 0.08);
+  --shadow-md: 0 4px 16px rgb(20 35 31 / 0.1);
+  --shadow-lg: 0 20px 50px rgb(20 38 28 / 0.18);
+}
+[data-theme="harbor"] {
+  --page: #f3f6fa;
+  --surface-soft: #e9eef5;
+  --ink: #1b2a3d;
+  --muted-ink: #50617a;
+  --input: #f8fafc;
+  --accent: #24497a;
+  --accent-hover: #305c96;
+  --accent-soft: #dfe9f6;
+  --hover: #dfe7f1;
+  --line: #d3dce8;
+  --line-strong: #b0bfd3;
+  --grid-line: rgb(36 73 122 / 0.09);
+  --scan-bg: #e2eaf4;
 }
 [data-color-scheme="dark"] {
   color-scheme: dark;
-  --warning-bg: #574b24;
-  --warning-ink: #f4e3a4;
+  --page: #111a15;
+  --surface: #18231d;
+  --surface-soft: #213028;
+  --surface-raised: #1e2c24;
+  --ink: #e5efe6;
+  --muted-ink: #a7b8aa;
+  --input: #141e18;
+  --accent: #95be86;
+  --on-accent: #122115;
+  --accent-hover: #a7cf99;
+  --accent-soft: #24382b;
+  --hover: #2a3b30;
+  --line: #314438;
+  --line-strong: #4d6657;
+  --grid-line: rgb(165 205 170 / 0.08);
+  --scan-bg: #14201a;
+  --warning-bg: #44371a;
+  --warning-ink: #f6e0a0;
+  --danger: #ff9c96;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-md: 0 6px 20px rgb(0 0 0 / 0.44);
+  --shadow-lg: 0 24px 60px rgb(0 0 0 / 0.6);
 }
-[data-theme="dark"] {
-  --page: #152019;
-  --surface: #202c27;
-  --surface-soft: #27372e;
-  --header: #19251e;
-  --ink: #e2ece3;
-  --muted-ink: #afbdad;
-  --input: #17231d;
-  --accent: #9bbc8b;
-  --on-accent: #162519;
-  --accent-hover: #abcda0;
-  --hover: #30402e;
-  --line: #435548;
-  --scan-bg: #15211b;
+[data-theme="graphite"] {
+  --page: #141517;
+  --surface: #1d1f22;
+  --surface-soft: #282a2e;
+  --surface-raised: #232529;
+  --ink: #eeeeec;
+  --muted-ink: #b1b2b4;
+  --input: #17181b;
+  --accent: #e6bd72;
+  --on-accent: #2a1f0a;
+  --accent-hover: #f0cd8d;
+  --accent-soft: #3a3324;
+  --hover: #33363b;
+  --line: #373a3f;
+  --line-strong: #565a61;
+  --grid-line: rgb(255 255 255 / 0.05);
+  --scan-bg: #17181b;
 }
-[data-theme="oled"] {
-  --page: #000000;
-  --surface: #000000;
-  --surface-soft: #101010;
-  --header: #000000;
-  --ink: #f2f2f2;
-  --muted-ink: #b4b4b4;
-  --input: #080808;
-  --accent: #d5e5ce;
-  --on-accent: #111810;
-  --accent-hover: #e5f2df;
-  --hover: #1d1d1d;
-  --line: #383838;
-  --scan-bg: #000000;
-}
-[data-theme="grey"] {
-  --page: #202124;
-  --surface: #2b2d31;
-  --surface-soft: #33363b;
-  --header: #26282c;
-  --ink: #f0f1f3;
-  --muted-ink: #b9bec7;
-  --input: #24262a;
-  --accent: #b9c9e4;
-  --on-accent: #202c40;
-  --accent-hover: #ccdaf0;
-  --hover: #40444c;
-  --line: #4c515b;
-  --scan-bg: #202124;
-}
-[data-theme="rose"] {
-  --page: #fff7f8;
-  --surface: #fffcfd;
-  --surface-soft: #f7e7ec;
-  --header: #fffafb;
-  --ink: #50313d;
-  --muted-ink: #8a5d6c;
-  --input: #fff8fa;
-  --accent: #974764;
-  --on-accent: #ffffff;
-  --accent-hover: #803751;
-  --hover: #efd8e1;
-  --line: #e7cbd5;
-  --scan-bg: #f7e7ec;
-}
-[data-theme="aqua"] {
-  --page: #f2fbfb;
-  --surface: #fbffff;
-  --surface-soft: #e0f2f2;
-  --header: #f7fdfd;
-  --ink: #21494e;
-  --muted-ink: #4c777c;
-  --input: #f5fcfc;
-  --accent: #216d78;
-  --on-accent: #ffffff;
-  --accent-hover: #185a64;
-  --hover: #cce7e9;
-  --line: #bedde0;
-  --scan-bg: #dceff0;
-}
-[data-theme="midnight"] {
-  --page: #141c2e;
-  --surface: #1e2940;
-  --surface-soft: #25324b;
-  --header: #182237;
-  --ink: #e5ecfa;
-  --muted-ink: #b0bfd9;
-  --input: #182238;
-  --accent: #a9c5f5;
-  --on-accent: #182842;
-  --accent-hover: #c1d7fa;
-  --hover: #314463;
-  --line: #435777;
-  --scan-bg: #111a2b;
-}
-[data-theme="plum"] {
-  --page: #271d2b;
-  --surface: #34273b;
-  --surface-soft: #402f48;
-  --header: #2d2232;
-  --ink: #f3e7f4;
-  --muted-ink: #c9b3ce;
-  --input: #2b2031;
-  --accent: #dfb4de;
-  --on-accent: #342139;
-  --accent-hover: #edc9ec;
-  --hover: #533c5b;
-  --line: #674c6e;
-  --scan-bg: #241a29;
-}
-[data-theme="linen"] {
-  --page: #fcf8f0;
-  --surface: #fffdf8;
-  --surface-soft: #f1e9dc;
-  --header: #fdfaf4;
-  --ink: #4b3d2e;
-  --muted-ink: #756451;
-  --input: #fdfaf4;
-  --accent: #805b35;
-  --on-accent: #ffffff;
-  --accent-hover: #684726;
-  --hover: #e6dac6;
-  --line: #dfd2bd;
-  --scan-bg: #eee5d5;
-}
-[data-theme="lavender"] {
-  --page: #f8f5fd;
-  --surface: #fefcff;
-  --surface-soft: #eee7f7;
-  --header: #fbf8fe;
-  --ink: #42344f;
-  --muted-ink: #735e81;
-  --input: #fbf8fe;
-  --accent: #755297;
-  --on-accent: #ffffff;
-  --accent-hover: #60407f;
-  --hover: #e2d6f0;
-  --line: #d9c9e8;
-  --scan-bg: #eae1f3;
-}
-.theme-control {
-  position: relative;
-  flex-shrink: 0;
-  color: var(--accent);
-}
-.theme-control > .icon {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  width: 16px;
-  height: 16px;
-  pointer-events: none;
-}
-.theme-control > .theme-chevron {
-  left: auto;
-  right: 11px;
-  color: var(--muted-ink);
-  transform: rotate(90deg);
-}
-.theme-picker {
-  appearance: none;
-  display: block;
-  width: 144px;
-  height: 40px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 0 32px 0 36px;
-  background: var(--surface-soft);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
-}
-.theme-picker:hover {
-  background: var(--hover);
-  border-color: var(--muted-ink);
-}
-.theme-picker:focus-visible {
-  border-color: var(--accent);
-}
-@media (forced-colors: active) {
-  .theme-picker {
-    appearance: auto;
-    padding: 0 8px;
-  }
-  .theme-control > .icon { display: none; }
-}
-@media (max-width: 480px) {
-  header {
-    height: auto;
-    padding-top: 10px;
-    padding-bottom: 12px;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-  .search-wrap { flex: 1 0 100%; }
-}
-body { background: var(--page); }
-.sidebar { background: var(--surface-soft); }
-header { background: var(--header); }
-.brand, .page-heading h1, .card-title h3, .item-info h3,
-.search-wrap > input { color: var(--ink); }
-.nav-link, .workspace-label, .sidebar-section, .sidebar-bottom p,
-.local-status, .backup, .breadcrumb, .breadcrumb button, .page-heading p,
-.card-body > p, .card-title > span, .card-foot, .item-info p,
-.section-hint, footer, .search-wrap,
-.search-wrap > input::placeholder, .search-wrap > kbd,
-.search-result small, .results-label, .empty-items, .empty-items h3,
-.modal-description, form > label, label > span, legend,
-form input::placeholder, form textarea::placeholder { color: var(--muted-ink); }
-.nav-link.active, .primary {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.primary:hover { background: var(--accent-hover); }
-.nav-link.selected, .nav-link:not(.active):hover,
-.icon-button:hover, .search-result:hover { background: var(--hover); }
-.stats, .secondary, .item-preview > span, .item-preview .empty-chip,
-.section-heading h2 > span, .item-symbol {
-  background: var(--surface-soft);
-  border-color: var(--line);
-  color: var(--muted-ink);
-}
-.stats > div, .stats strong, .stats .stats-note { color: var(--muted-ink); }
-.avatar {
-  background: var(--hover);
-  color: var(--accent);
-  border-color: var(--line);
-}
-.room-card, .item-list, .search-results, dialog {
-  background: var(--surface);
-  border-color: var(--line);
-  color: var(--ink);
-}
-.card-foot, .local-status, .search-wrap > kbd { border-color: var(--line); }
-.type-tag, .open-circle {
-  background: var(--surface);
-  color: var(--muted-ink);
-  border-color: var(--line);
-}
-.add-card {
-  background: var(--surface);
-  border-color: var(--line);
-  color: var(--accent);
-  /* Switch with the other cards, without a delayed background transition. */
-  transition: none;
-}
-.add-card:hover, .add-card:focus-visible {
-  background: var(--surface-soft);
-  border-color: var(--accent);
-}
-.add-circle { background: var(--surface-soft); color: var(--accent); }
-.add-card h3 { color: var(--ink); }
-.add-card p { color: var(--muted-ink); }
-.text-button, .item-path, .icon-button, .search-result,
-.brand-dot, .little-house, .eyebrow, .search-wrap:focus-within {
-  color: var(--accent);
-}
-.item-row.highlight {
-  background: var(--hover);
-  box-shadow: inset 3px 0 var(--accent);
-}
-form input:not([type="radio"]), form textarea, form select {
-  background: var(--input);
-  color: var(--ink);
-  border-color: var(--line);
-}
-button:focus-visible, a:focus-visible, select:focus-visible,
-form input:focus, form textarea:focus, form select:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-.warning { background: var(--warning-bg); color: var(--warning-ink); }
-[data-color-scheme="dark"] .sage {
-  --tone: #91aa78;
-  --wash: #2f422c;
-}
-[data-color-scheme="dark"] .sand {
-  --tone: #bea77a;
-  --wash: #443c2c;
-}
-[data-color-scheme="dark"] .blue {
-  --tone: #8aabbc;
-  --wash: #2b3e48;
-}
-[data-color-scheme="dark"] .rose {
-  --tone: #c39991;
-  --wash: #48332f;
-}
-[data-color-scheme="dark"] .mint {
-  --tone: #8dc4aa;
-  --wash: #284437;
-}
-[data-color-scheme="dark"] .lavender {
-  --tone: #b7a0ce;
-  --wash: #3c304a;
-}
-[data-color-scheme="dark"] .terracotta {
-  --tone: #d5a084;
-  --wash: #4d352b;
-}
+/* The seven colors people give their rooms, containers, and items. */
+.sage { --tone: #4f653e; --wash: #e8efe0; }
+.sand { --tone: #735a30; --wash: #f4ebdc; }
+.blue { --tone: #41636f; --wash: #e3eef1; }
+.rose { --tone: #87514b; --wash: #f4e6e2; }
+.mint { --tone: #336d5b; --wash: #e1f1e9; }
+.lavender { --tone: #67527f; --wash: #ede7f5; }
+.terracotta { --tone: #94563b; --wash: #f7e6db; }
+[data-color-scheme="dark"] .sage { --tone: #99b682; --wash: #293a27; }
+[data-color-scheme="dark"] .sand { --tone: #c7b084; --wash: #3d3526; }
+[data-color-scheme="dark"] .blue { --tone: #8eb3c7; --wash: #253741; }
+[data-color-scheme="dark"] .rose { --tone: #cfa29a; --wash: #412d2a; }
+[data-color-scheme="dark"] .mint { --tone: #8fc8ad; --wash: #233c31; }
+[data-color-scheme="dark"] .lavender { --tone: #bda6d4; --wash: #342942; }
+[data-color-scheme="dark"] .terracotta { --tone: #dca489; --wash: #442f26; }

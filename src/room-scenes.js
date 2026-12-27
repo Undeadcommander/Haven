@@ -1,105 +1,137 @@
-// Layered, color-inheriting room scenes match the default room card artwork.
-const background = `
-  <ellipse cx="182" cy="149" rx="125" ry="11" fill="currentColor" opacity=".08"/>
-  <path d="M48 137h264" stroke="currentColor" opacity=".12"/>
-  <path d="M59 128V34h65v94" stroke="currentColor" opacity=".22" stroke-width="2"/>
-  <path d="M62 37h59v67H62z" fill="white" opacity=".32"/>
-  <path d="M92 34v94M59 78h65" stroke="currentColor" opacity=".16" stroke-width="2"/>
-  <rect x="175" y="30" width="39" height="29" rx="2" stroke="currentColor" opacity=".23" stroke-width="2"/>
-  <path d="m181 52 9-10 6 5 6-6 7 11" stroke="currentColor" opacity=".3"/>
-  <path d="M76 139v-27m0 9c-20-2-21-19-21-19 19-1 22 13 21 19Zm0-11c16-4 17-21 17-21-19 2-19 13-17 21Z" stroke="currentColor" opacity=".45" stroke-width="2"/>
-  <path d="M65 129h23l-4 17H69z" fill="currentColor" opacity=".36"/>
-`;
+// Room and container drawings that fill any frame. The walls, floor and furniture carry on past the
+// viewBox, so a wide tile shows more of the room and a tall one more wall and floor.
+const r = (x, y, w, h, fill, rx = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" class="${fill}"/>`;
+const p = (d, fill) => `<path d="${d}" class="${fill}"/>`;
+const l = (d, color, width) => `<path d="${d}" class="ln ${color}"${width ? ` style="stroke-width:${width}"` : ""}/>`;
+const c = (x, y, radius, fill) => `<circle cx="${x}" cy="${y}" r="${radius}" class="${fill}"/>`;
+const floor = r(-2400, 104, 5040, 1800, "floor") + r(-2400, 101, 5040, 3, "mid");
+const plant = (x, y, size = 1) => `<g transform="translate(${x} ${y}) scale(${size})">${p("M0-14C-3-30-16-34-20-32-20-22-12-14 0-14ZM0-16C-2-34 4-46 8-48 14-38 10-22 0-16ZM1-14C6-26 18-28 23-25 20-16 10-12 1-14Z", "main")}${l("M0-12v-10M0-12l8-22M0-12l-12-14M0-12l14-9", "deep", 1.2)}${p("M-10-13H10L7 4H-7Z", "lit")}</g>`;
+const windowAt = (x) => r(x, 14, 62, 60, "lit", 2) + r(x + 4, 18, 25, 25, "floor") + r(x + 33, 18, 25, 25, "floor") + r(x + 4, 46, 25, 24, "floor") + r(x + 33, 46, 25, 24, "floor") + l(`M${x - 16} 9h94`, "deep") + p(`M${x - 13} 10h20q-1 40-6 82h-14z`, "main") + p(`M${x + 55} 10h20v82h-14q-5-42-6-82z`, "main");
+const books = (x, y, list) => list.map(([w, h, fill], i) => r(x + list.slice(0, i).reduce((sum, book) => sum + book[0] + 0.8, 0), y - h, w, h, fill, 0.6)).join("");
+const bookcase = (x) => r(x, 14, 66, 92, "deep", 3) + [18, 40, 62, 84].map((y) => r(x + 4, y, 58, 18, "mid", 1)).join("")
+  + books(x + 7, 36, [[5, 14, "lit"], [4, 12, "main"], [6, 15, "pop"], [4, 13, "lit"], [5, 11, "main"]]) + c(x + 50, 30, 6, "lit")
+  + books(x + 22, 58, [[5, 12, "main"], [5, 15, "lit"], [4, 13, "deep"], [6, 14, "main"], [5, 12, "pop"]]) + r(x + 7, 50, 11, 8, "lit", 2)
+  + books(x + 7, 80, [[6, 14, "pop"], [4, 13, "lit"], [5, 15, "main"], [5, 12, "lit"]]) + r(x + 38, 71, 20, 9, "lit", 1) + r(x + 7, 88, 24, 14, "lit", 2) + r(x + 35, 88, 24, 14, "main", 2);
+const pendant = (x, y) => l(`M${x}-2400V${y}`, "main", 1.5) + p(`M${x - 13} ${y + 12}q0-13 13-13t13 13z`, "pop") + r(x - 4, y + 12, 8, 2.5, "lit", 1);
+// A shelf on the wall, held up by a bracket near either end.
+const wallShelf = (x, y, w, h = 4) => [x + 6, x + w - 10].map((side) => p(`M${side} ${y + h - 1}h4v7z`, "deep")).join("") + r(x, y, w, h, "main", 1.5);
 
 const scenes = {
-  bathroom: `
-    <path d="M110 108h132l-9 23q-4 11-17 11h-80q-13 0-17-11z" fill="currentColor" opacity=".29"/>
-    <path d="M120 113h112l-6 15q-2 6-10 6h-80q-8 0-10-6z" fill="white" opacity=".32"/>
-    <rect x="106" y="103" width="140" height="8" rx="4" fill="currentColor" opacity=".45"/>
-    <path d="M125 142v6m101-6v6M126 103V89q0-12 13-12h9v6" stroke="currentColor" stroke-width="3" opacity=".45"/>
-    <path d="M160 73h38" stroke="currentColor" stroke-width="3" opacity=".3"/>
-    <rect x="166" y="73" width="26" height="23" rx="3" fill="currentColor" opacity=".25"/>
-    <path d="M170 90h18" stroke="currentColor" stroke-width="2" opacity=".3"/>
-    <circle cx="278" cy="60" r="24" fill="currentColor" opacity=".2"/>
-    <circle cx="278" cy="60" r="20" fill="white" opacity=".38"/>
-    <path d="m268 59 11-11m-6 20 14-14" stroke="currentColor" stroke-width="2" opacity=".18"/>
-    <rect x="248" y="105" width="60" height="37" rx="3" fill="currentColor" opacity=".28"/>
-    <rect x="244" y="100" width="68" height="7" rx="3" fill="currentColor" opacity=".45"/>
-    <rect x="257" y="94" width="39" height="9" rx="4" fill="white" opacity=".5"/>
-    <path d="M276 94v-7q0-8 9-6m-7 29v29m-7-20v8m14-8v8m-31 15v6m48-6v6" stroke="currentColor" stroke-width="2" opacity=".4"/>
-    <rect x="299" y="88" width="8" height="12" rx="2" fill="currentColor" opacity=".3"/>
-    <path d="M303 88v-4h5" stroke="currentColor" stroke-width="2" opacity=".4"/>
-  `,
-  garage: `
-    <ellipse cx="182" cy="149" rx="125" ry="11" fill="currentColor" opacity=".08"/>
-    <path d="M48 144h264" stroke="currentColor" opacity=".12"/>
-    <rect x="60" y="31" width="143" height="111" rx="3" fill="currentColor" opacity=".08"/>
-    <path d="M57 143V29h149v114M61 60h141M61 81h141M61 102h141M61 123h141" stroke="currentColor" opacity=".24" stroke-width="2"/>
-    <path d="M73 40h30v12H73zm43 0h30v12h-30zm43 0h30v12h-30z" fill="white" opacity=".38"/>
-    <path d="m91 110 14-29h53l17 29" fill="currentColor" opacity=".29"/>
-    <path d="m108 87-9 20h65l-11-20z" fill="white" opacity=".4"/>
-    <rect x="82" y="106" width="101" height="30" rx="9" fill="currentColor" opacity=".42"/>
-    <path d="M90 134v9m85-9v9" stroke="currentColor" stroke-width="8" opacity=".5"/>
-    <path d="M91 117h14m56 0h13M117 127h30" stroke="white" stroke-width="3" opacity=".45"/>
-    <rect x="224" y="33" width="76" height="52" rx="3" fill="currentColor" opacity=".16"/>
-    <path d="M235 43h54m-54 11h54m-54 11h54m-54 11h54" stroke="currentColor" stroke-dasharray="1 8" opacity=".3" stroke-width="2"/>
-    <path d="M240 45v25m-4-25h8m16 1-5 9 5 8 5-8-5-9Zm0 17v10m20-24v24m-5-24h10" stroke="currentColor" opacity=".55" stroke-width="3"/>
-    <rect x="217" y="101" width="91" height="8" rx="3" fill="currentColor" opacity=".45"/>
-    <path d="M225 109v35m76-35v35" stroke="currentColor" stroke-width="4" opacity=".35"/>
-    <rect x="235" y="118" width="54" height="25" rx="3" fill="currentColor" opacity=".28"/>
-    <path d="M252 129h20" stroke="white" stroke-width="2" opacity=".45"/>
-    <rect x="239" y="88" width="36" height="13" rx="2" fill="currentColor" opacity=".35"/>
-    <path d="M250 88v-5h13v5m-7 5h4" stroke="currentColor" stroke-width="2" opacity=".5"/>
-  `,
-  living: `
-    <rect x="119" y="86" width="145" height="48" rx="12" fill="currentColor" opacity=".29"/>
-    <rect x="110" y="105" width="163" height="34" rx="9" fill="currentColor" opacity=".42"/>
-    <rect x="123" y="91" width="59" height="28" rx="7" fill="white" opacity=".4"/>
-    <rect x="190" y="91" width="59" height="28" rx="7" fill="white" opacity=".4"/>
-    <path d="M123 139v8m137-8v8" stroke="currentColor" stroke-width="4" opacity=".5"/>
-    <path d="M289 139V70m-17 0h34l-8-27h-18z" fill="currentColor" stroke="currentColor" opacity=".36"/>
-    <path d="M281 140h17" stroke="currentColor" stroke-width="3" opacity=".45"/>
-  `,
-  bedroom: `
-    <rect x="116" y="73" width="143" height="60" rx="9" fill="currentColor" opacity=".27"/>
-    <rect x="120" y="96" width="135" height="40" rx="7" fill="white" opacity=".4"/>
-    <rect x="125" y="84" width="54" height="24" rx="7" fill="white" opacity=".5"/>
-    <rect x="194" y="84" width="54" height="24" rx="7" fill="white" opacity=".5"/>
-    <path d="M114 111h147v30H114z" fill="currentColor" opacity=".38"/>
-    <path d="M123 141v7m129-7v7M116 117h143" stroke="currentColor" stroke-width="3" opacity=".3"/>
-    <rect x="271" y="111" width="33" height="31" rx="3" fill="currentColor" opacity=".25"/>
-    <path d="M284 124h8m-16 18v6m23-6v6M288 110V92" stroke="currentColor" stroke-width="2" opacity=".45"/>
-    <path d="M274 92h28l-6-21h-16z" fill="currentColor" opacity=".35"/>
-  `,
-  kitchen: `
-    <rect x="132" y="85" width="171" height="59" rx="3" fill="currentColor" opacity=".28"/>
-    <rect x="128" y="82" width="179" height="7" rx="3" fill="currentColor" opacity=".45"/>
-    <path d="M184 90v52m61-52v52M145 101h23m28 0h34m27 0h31" stroke="currentColor" stroke-width="2" opacity=".35"/>
-    <rect x="192" y="109" width="45" height="27" rx="3" fill="currentColor" opacity=".25"/>
-    <rect x="197" y="114" width="35" height="17" rx="2" fill="white" opacity=".3"/>
-    <path d="M145 82V69q0-12 13-8" stroke="currentColor" stroke-width="3" opacity=".5"/>
-    <path d="M140 84h28m31-5h31" stroke="currentColor" stroke-width="3" opacity=".3"/>
-    <rect x="240" y="31" width="63" height="37" rx="3" fill="currentColor" opacity=".22"/>
-    <path d="M271 32v35m-7-18v7m14-7v7" stroke="currentColor" stroke-width="2" opacity=".3"/>
-    <path d="M271 82V67h18v15" fill="white" opacity=".5"/>
-    <path d="m275 67-3-14m8 14 4-16" stroke="currentColor" stroke-width="2" opacity=".4"/>
-  `,
-  office: `
-    <rect x="110" y="102" width="190" height="8" rx="3" fill="currentColor" opacity=".45"/>
-    <path d="M120 110v37m169-37v37" stroke="currentColor" stroke-width="5" opacity=".35"/>
-    <rect x="157" y="65" width="78" height="35" rx="4" fill="currentColor" opacity=".35"/>
-    <rect x="162" y="70" width="68" height="25" rx="2" fill="white" opacity=".4"/>
-    <path d="M196 100v4m-16 0h32" stroke="currentColor" stroke-width="3" opacity=".45"/>
-    <rect x="170" y="118" width="52" height="22" rx="8" fill="currentColor" opacity=".32"/>
-    <path d="M196 140v9m-18 0h36" stroke="currentColor" stroke-width="3" opacity=".4"/>
-    <path d="M263 102V72l13-11m-7-4 16 10 3-12-10-6z" stroke="currentColor" fill="currentColor" opacity=".35" stroke-width="2"/>
-    <path d="M124 98h24m-24-5h19" stroke="currentColor" stroke-width="4" opacity=".3"/>
-    <path d="M244 35h57" stroke="currentColor" stroke-width="3" opacity=".2"/>
-    <path d="M251 33V17h9v16m5 0V13h10v20m6 0-3-15 9-2 3 17" stroke="currentColor" fill="currentColor" opacity=".25"/>
-  `,
+  living: floor + bookcase(-92) + windowAt(268) + plant(362, 106, 1.3)
+    + r(66, 14, 46, 32, "lit", 2) + p("M70 42l12-15 8 9 6-6 12 12z", "mid") + c(99, 23, 3.5, "pop")
+    + r(120, 20, 24, 26, "deep", 2) + r(123, 23, 18, 20, "lit", 1) + p("M126 43q0-13 6-13t6 13z", "main")
+    + p("M26 116h188l20 14H6z", "mid") + p("M37 119h166l11 8H26z", "main")
+    + l("M204 106V34", "main") + p("M190 38l6-20h16l6 20z", "lit") + r(194, 105, 20, 3.5, "main", 1.5)
+    + plant(24, 108, 1.15)
+    + l("M62 104v9M172 104v9", "deep", 4) + r(56, 56, 122, 44, "main", 11) + r(48, 72, 138, 34, "main", 9)
+    + r(63, 62, 53, 26, "mid", 6) + r(118, 62, 53, 26, "mid", 6) + r(62, 84, 110, 13, "lit", 5) + l("M117 85v11", "mid", 1.5)
+    + r(44, 70, 18, 36, "deep", 8) + r(172, 70, 18, 36, "deep", 8)
+    + `<g transform="rotate(-9 78 76)">${r(67, 64, 22, 21, "pop", 4)}</g><g transform="rotate(8 157 76)">${r(146, 65, 21, 20, "lit", 4)}</g>`,
+  bedroom: floor + windowAt(-92) + r(262, 12, 74, 94, "main", 3) + l("M299 14v90M293 54v12M305 54v12", "deep", 2) + plant(362, 106, 1.2)
+    + p("M20 118h200l16 14H4z", "mid")
+    + r(94, 6, 52, 29, "deep", 2) + r(97, 9, 46, 23, "lit", 1) + p("M97 32q10-13 22-7t24-6v13z", "mid") + c(130, 16, 3.5, "main")
+    + pendant(39, 41) + pendant(201, 41)
+    + r(60, 42, 120, 60, "deep", 12) + l("M90 46v40M120 46v40M150 46v40", "main", 1.5)
+    + r(68, 58, 48, 26, "lit", 9) + r(124, 58, 48, 26, "lit", 9) + r(100, 66, 40, 20, "pop", 7)
+    + l("M66 112v7M174 112v7", "deep", 5) + r(58, 82, 124, 33, "main", 7) + r(58, 80, 124, 13, "lit", 6) + l("M88 96v16M120 96v16M152 96v16", "mid", 1.5)
+    + r(24, 82, 30, 27, "main", 3) + r(27, 86, 24, 9, "mid", 1.5) + c(39, 90.5, 1.5, "lit") + r(31, 77, 16, 5, "lit", 1)
+    + r(186, 82, 30, 27, "main", 3) + r(189, 86, 24, 9, "mid", 1.5) + c(201, 90.5, 1.5, "lit") + r(196, 71, 9, 11, "lit", 2) + l("M200 71q-1-7-6-9M201 71q1-8 5-11", "main", 1.5),
+  kitchen: floor + r(-1200, 44, 2640, 30, "floor") + Array.from({ length: 44 }, (_, i) => l(`M${-540 + i * 30} 44v15M${-525 + i * 30} 59v15`, "mid", 0.8)).join("") + l("M-1200 59h2640", "mid", 0.8)
+    + r(-1200, 74, 2640, 36, "main") + Array.from({ length: 34 }, (_, i) => l(`M${-540 + i * 38} 80v24`, "deep", 1.2) + l(`M${-526 + i * 38} 84h10`, "lit", 1.8)).join("") + r(-1200, 70, 2640, 6, "lit") + r(-1200, 108, 2640, 5, "deep")
+    + wallShelf(20, 34, 58) + r(26, 22, 10, 12, "lit", 2) + r(39, 18, 10, 16, "pop", 2) + p("M54 25h19q-1 9-9.5 9t-9.5-9z", "lit")
+    + p("M98-2400h40V8l12 22H86l12-22z", "main") + r(84, 28, 68, 7, "deep", 2)
+    + r(92, 70, 52, 41, "deep", 2) + r(97, 84, 42, 21, "mid", 2) + l("M99 87.5h38", "lit", 2) + [100, 109, 118, 127, 136].map((x) => c(x, 77, 1.8, "lit")).join("")
+    + r(101, 54, 26, 16, "pop", 3) + r(99, 51, 30, 4, "main", 2) + c(114, 49, 2, "main") + l("M99 59h-4M129 59h4", "main", 2.5)
+    + r(166, 8, 52, 38, "lit", 2) + r(169, 11, 22, 32, "floor") + r(193, 11, 22, 32, "floor")
+    + l("M192 70V56q0-7 7-7t7 7", "main", 2.8) + plant(174, 67.9, 0.55)
+    + r(258, 2, 56, 110, "lit", 5) + l("M260 40h52", "mid", 2) + l("M266 26v8M266 47v18", "deep", 2.5)
+    + pendant(-32, 24) + r(-84, 54, 14, 16, "lit", 3) + r(-66, 58, 11, 12, "pop", 2) + r(-44, 66, 24, 4, "main", 1) + c(-37, 62, 4, "pop") + c(-28, 62, 4, "pop"),
+  office: floor + bookcase(-90) + windowAt(262) + plant(219, 107, 0.92)
+    + p("M34 118h172l14 13H20z", "mid")
+    + r(20, 20, 36, 36, "lit", 2) + l("M25 28h22M25 35h26M25 42h12", "mid", 2) + r(42, 41, 10, 10, "pop", 1)
+    + wallShelf(158, 34, 40) + books(163, 34, [[5, 14, "main"], [6, 17, "lit"], [4, 13, "pop"], [5, 15, "main"]])
+    + r(86, 28, 68, 40, "deep", 4) + r(90, 32, 60, 32, "lit", 1.5) + l("M96 40h26M96 46h40M96 52h18", "mid", 2.2) + r(128, 50, 15, 9, "main", 1) + r(115, 66, 10, 10, "deep") + r(106, 74, 28, 3, "deep", 1.5)
+    + l("M60 76V58l12-13", "main") + p("M66 40l13 10 5-9-9-8z", "pop") + r(53, 74, 15, 3, "main", 1.5)
+    + r(164, 67, 9, 10, "pop", 1.5) + l("M173 70h3v4h-3", "pop", 1.5)
+    + r(36, 77, 168, 6, "lit", 2) + r(42, 83, 5, 31, "main") + r(156, 83, 42, 31, "main", 2) + l("M160 98h34", "deep", 1.5) + l("M172 90h10M172 105h10", "lit", 2)
+    + r(100, 78, 40, 26, "deep", 8) + r(96, 100, 48, 8, "main", 4) + l("M120 108v8M106 119l14-4 14 4", "main", 3),
+  garage: floor + r(16, 6, 160, 98, "deep", 2) + [10, 33, 56, 79].map((y) => r(20, y, 152, 21, "mid", 1)).join("") + [26, 63, 100, 137].map((x) => r(x, 14, 29, 13, "lit", 1.5)).join("")
+    + r(-96, 14, 4, 92, "deep") + r(-24, 14, 4, 92, "deep") + [34, 64, 94].map((y) => r(-98, y, 80, 4, "deep")).join("") + r(-88, 18, 26, 16, "main", 1) + r(-58, 22, 28, 12, "lit", 1) + r(-86, 48, 20, 16, "lit", 1) + r(-62, 44, 30, 20, "pop", 1) + c(-72, 82, 12, "deep") + c(-72, 82, 5, "mid") + r(-52, 76, 24, 18, "main", 1)
+    + r(188, 16, 46, 40, "lit", 2) + l("M200 27v21", "mid", 3.5) + r(193, 22, 14, 7, "main", 1.5) + l("M222 32v16", "main", 4) + p("M215 21l4 3v5h6v-5l4-3q3 9-4 13h-6q-7-4-4-13z", "main")
+    + r(184, 76, 52, 6, "lit", 1.5) + r(188, 82, 5, 28, "main") + r(227, 82, 5, 28, "main") + r(194, 62, 32, 14, "pop", 2) + l("M203 62v-4h14v4M194 68h32", "deep", 2)
+    + wallShelf(262, 26, 76, 5) + r(268, 10, 24, 16, "main", 1) + r(296, 14, 30, 12, "lit", 1) + wallShelf(262, 58, 76, 5) + r(270, 40, 32, 18, "pop", 1) + r(308, 46, 20, 12, "lit", 1) + p("M284 78h6l9 28h-24z", "pop") + p("M281 90h12l2 7h-16z", "lit") + r(270, 105, 34, 4, "pop", 1)
+    + p("M10 116h172l10 12H0z", "mid")
+    + r(44, 100, 20, 20, "deep", 5) + r(128, 100, 20, 20, "deep", 5) + p("M56 76l11-25q2-5 8-5h42q6 0 8 5l11 25z", "main") + p("M63 74l9-19q1-3 5-3h38q4 0 5 3l9 19z", "lit") + p("M84 52h12l-12 22H72z", "floor")
+    + r(36, 72, 120, 34, "main", 11) + r(33, 98, 126, 12, "deep", 5) + r(42, 80, 23, 11, "lit", 5) + r(127, 80, 23, 11, "lit", 5) + r(73, 82, 46, 9, "deep", 3) + r(82, 96, 28, 9, "pop", 1.5) + l("M54 70h4M138 70h-4", "deep", 2) + r(46, 64, 10, 8, "main", 3) + r(136, 64, 10, 8, "main", 3),
+  bathroom: floor + r(-1200, 54, 2640, 48, "floor") + Array.from({ length: 60 }, (_, i) => l(`M${-560 + i * 24} 54v16M${-548 + i * 24} 70v16M${-560 + i * 24} 86v16`, "mid", 0.9)).join("") + l("M-1200 70h2640M-1200 86h2640", "mid", 0.9) + r(-1200, 51, 2640, 4, "lit")
+    + c(-52, 26, 22, "lit") + c(-52, 26, 18, "floor") + l("M-52 8v36M-70 26h36", "lit", 2) + plant(-34, 107, 1.2) + r(-86, 78, 30, 30, "main", 4) + l("M-86 88h30M-86 98h30", "deep", 1.5)
+    + l("M250 8v100M276 8v100M250 24h26M250 48h26M250 72h26", "deep", 3) + r(253, 24, 20, 30, "pop", 1) + r(253, 72, 20, 22, "lit", 1)
+    + p("M20 118h134l12 12H8z", "mid")
+    + l("M46 24h52", "main") + c(46, 24, 2.6, "deep") + c(98, 24, 2.6, "deep") + p("M54 24h34v34q-17 4-34 0z", "pop") + l("M54 48q17 4 34 0", "lit", 2)
+    + l("M30 76V48q0-9 9-9t9 9", "main", 3)
+    + l("M42 108l-5 11M132 108l5 11", "main", 5) + p("M20 76h134q-1 24-10 32-5 5-14 5H44q-9 0-14-5-9-8-10-32z", "main") + p("M20 76H154Q153.7 82.7 152.8 88H21.2Q20.3 82.7 20 76Z", "lit") + r(14, 70, 146, 8, "lit", 4)
+    + c(60, 68, 7, "lit") + c(70, 65, 8, "lit") + c(80, 68, 6, "lit")
+    + c(200, 30, 21, "deep") + c(200, 30, 18, "lit") + l("M191 33l12-12M198 38l9-9", "mid", 2)
+    + r(174, 78, 52, 34, "main", 3) + l("M200 82v26M195 92v6M205 92v6", "deep", 2) + r(170, 73, 60, 7, "lit", 2) + p("M184 66h32q-2 8-9 8h-14q-7 0-9-8z", "lit") + l("M200 66v-5q0-4 6-4", "main", 2.5) + r(218, 62, 7, 11, "pop", 1.5),
+  box: floor + r(-104, 66, 60, 44, "main", 2) + r(-80, 66, 12, 18, "lit") + r(-92, 34, 40, 32, "mid", 2) + r(256, 40, 5, 70, "main") + r(330, 40, 5, 70, "main") + r(250, 38, 92, 5, "main", 1) + r(264, 16, 30, 22, "mid", 1.5) + r(300, 22, 26, 16, "pop", 1.5) + r(256, 76, 78, 4, "main") + r(268, 56, 38, 20, "lit", 1.5)
+    + p("M24 122h192l12 12H12z", "mid")
+    + r(8, 84, 38, 30, "mid", 2) + r(22, 84, 9, 12, "lit") + r(194, 78, 40, 36, "mid", 2) + r(209, 78, 10, 14, "lit") + r(200, 58, 28, 20, "main", 2) + r(210, 58, 8, 9, "lit")
+    + p("M62 52l12-18h92l12 18z", "deep") + r(136, 10, 22, 42, "lit", 2) + l("M141 18h12M141 25h12", "mid", 2) + c(102, 34, 15, "pop") + l("M88 31q14 8 28 0", "lit", 2.5)
+    + p("M62 52l12-18-34-9-14 17z", "main") + p("M178 52l-12-18 34-9 14 17z", "main") + r(62, 52, 116, 64, "main", 2) + r(62, 52, 116, 4, "deep") + r(112, 52, 16, 24, "lit") + r(74, 92, 30, 15, "lit", 1.5) + l("M79 97h19M79 102h11", "mid", 1.8) + l("M158 104V92M153 96l5-5 5 5", "deep", 2.5),
+  drawers: floor + windowAt(-88) + r(258, 14, 74, 92, "deep", 3) + [20, 50, 80].map((y) => r(263, y, 64, 24, "mid", 1)).join("") + r(268, 32, 30, 12, "lit", 1.5) + r(302, 60, 18, 14, "pop", 1.5) + r(270, 90, 40, 14, "main", 1.5)
+    + p("M28 120h184l14 13H14z", "mid")
+    + r(98, 4, 48, 27, "lit", 2) + p("M102 28l12-14 8 8 6-5 14 11z", "mid") + c(133, 11, 3, "pop")
+    + r(162, 23, 14, 16, "lit", 3) + p("M169 24c-3-12-12-14-15-12 1 7 7 12 15 12ZM169 24c-3-14 1-21 5-22 5 8 2 16-5 22Z", "main") + r(62, 35, 26, 4, "main", 1) + r(65, 31, 20, 4, "pop", 1)
+    + l("M56 110v8M184 110v8", "deep", 5) + r(48, 42, 144, 70, "main", 4) + r(42, 38, 156, 6, "deep", 2)
+    + r(54, 48, 132, 17, "mid", 2) + r(54, 90, 132, 17, "mid", 2) + r(54, 68, 132, 8, "deep", 1) + p("M76 74q3-12 14-9t18-1 12 10z", "pop") + p("M116 74q2-10 12-8t14 8z", "lit") + r(50, 73, 140, 18, "main", 2) + r(50, 73, 140, 3, "mid", 1)
+    + [[86, 56], [154, 56], [86, 83], [154, 83], [86, 98], [154, 98]].map(([x, y]) => l(`M${x - 6} ${y}h12`, "lit", 3)).join(""),
+  shelf: floor + windowAt(-90) + r(262, 74, 66, 34, "main", 4) + r(256, 50, 20, 56, "deep", 8) + r(314, 50, 20, 56, "deep", 8) + r(272, 46, 46, 34, "main", 8) + r(274, 74, 42, 11, "lit", 4)
+    + p("M34 120h172l14 13H20z", "mid")
+    + l("M30 108V44", "main") + p("M16 48l6-22h16l6 22z", "lit") + r(20, 106, 20, 3.5, "main", 1.5)
+    + p("M200 88h26l-4 24h-18z", "lit") + p("M213 88c-3-20-15-24-18-22 0 11 8 20 18 22ZM213 88c-3-26 1-38 6-42 8 14 4 34-6 42ZM213 88c5-14 15-18 21-15-3 10-11 15-21 15Z", "main")
+    + l("M66 110v6M174 110v6", "deep", 5) + r(56, 8, 128, 104, "deep", 4) + [14, 47, 80].map((y) => r(62, y, 116, 27, "mid", 1)).join("")
+    + books(68, 41, [[8, 21, "pop"], [7, 18, "lit"], [9, 23, "main"], [7, 19, "lit"]]) + c(156, 31, 10, "lit") + l("M148 27q8 5 16 0M148 35q8 5 16 0", "main", 2)
+    + r(68, 60, 30, 14, "lit", 2) + l("M78 66h10", "main", 2.5) + books(128, 74, [[8, 19, "main"], [9, 22, "lit"], [7, 17, "pop"], [8, 21, "main"], [7, 18, "lit"]])
+    + books(68, 107, [[8, 20, "lit"], [8, 22, "main"]]) + r(92, 90, 36, 17, "pop", 2) + l("M104 97h12", "lit", 2.5) + r(136, 92, 36, 15, "main", 2) + l("M148 99h12", "lit", 2.5),
+  wardrobe: floor + r(-96, 60, 74, 48, "main", 5) + r(-96, 56, 74, 14, "lit", 4) + r(-90, 44, 26, 18, "pop", 5) + windowAt(268)
+    + p("M34 120h172l14 13H20z", "mid")
+    + l("M17 104l-5 8M33 104l5 8", "deep", 3) + r(8, 26, 34, 82, "deep", 16) + r(12, 30, 26, 74, "lit", 12) + l("M18 62l13-13M20 74l12-12", "mid", 2.5)
+    + r(202, 92, 34, 18, "lit", 2) + r(200, 88, 38, 7, "pop", 2) + l("M212 102h14", "mid", 2)
+    + l("M68 110v6M172 110v6", "deep", 5) + r(56, 10, 128, 102, "main", 4) + r(52, 6, 136, 7, "deep", 2)
+    + r(62, 18, 56, 74, "deep", 2) + l("M74 25v5M91 25v5M107.5 25v5", "mid", 1.5) + l("M62 25h56", "lit", 2.5) + p("M66 34l8-5 8 5v34H66z", "lit") + p("M83 34l8-5 8 5v44H83z", "pop") + p("M100 34l7-5 8 5v30h-15z", "main") + r(66, 82, 22, 10, "mid", 1.5) + r(92, 85, 20, 7, "lit", 1.5)
+    + r(122, 18, 56, 74, "mid", 2) + r(127, 23, 46, 64, "main", 1.5) + l("M128 50v12", "lit", 3.5) + r(62, 96, 116, 12, "mid", 2) + l("M84 102h12M144 102h12", "lit", 3),
+  basket: floor + r(-100, 40, 66, 68, "lit", 4) + c(-67, 78, 22, "main") + c(-67, 78, 15, "deep") + l("M-92 50h20", "mid", 3) + c(-46, 50, 3, "pop") + r(252, 60, 84, 48, "main", 3) + r(248, 55, 92, 6, "lit", 2) + l("M294 64v40", "deep", 2) + r(262, 35, 14, 20, "pop", 3) + r(282, 41, 18, 14, "lit", 2)
+    + p("M24 122h192l12 12H12z", "mid")
+    + l("M-1200 12h2600", "main", 1.8) + p("M14 12h34v32q-17 5-34 0z", "pop") + l("M14 36q17 5 34 0", "lit", 2.5) + p("M190 12l-10 8 5 9 5-3v24h26V26l5 3 5-9-10-8q-13 9-26 0z", "main") + l("M20 9v7M42 9v7M194 9v7M212 9v7", "lit", 3)
+    + r(184, 101, 44, 11, "lit", 4) + r(187, 91, 38, 11, "main", 4) + r(186, 82, 40, 10, "pop", 4)
+    + p("M74 56q-4-20 16-22 8-13 24-6 18-8 28 6 24-2 24 22z", "lit") + p("M108 56q-4-22 12-30 24-4 30 12 5 10-2 18z", "pop") + l("M90 40q8 4 8 14M134 34q-6 8-4 20", "mid", 2.2)
+    + p("M64 56h112l-11 54q-1 6-7 6H82q-6 0-7-6z", "main") + l("M69 72h102M72 86h96M75 100h90", "mid", 3) + l("M92 62l4 50M120 62v50M148 62l-4 50", "deep", 3) + r(57, 49, 126, 13, "deep", 6) + l("M106 55.5h28", "lit", 4),
+  cabinet: floor + windowAt(268) + r(-104, 72, 74, 36, "main", 2) + r(-108, 67, 82, 6, "lit", 1.5) + r(-94, 47, 26, 20, "deep", 4) + r(-90, 51, 13, 12, "mid", 1.5) + r(-58, 50, 13, 17, "pop", 3)
+    + p("M34 120h172l14 13H20z", "mid")
+    + l("M22-2400V12M22 12l-9 27M22 12l9 27", "main", 1.5) + p("M22 39c-1-14 3-20 8-20 2 9-1 16-8 20ZM22 39c1-12-3-17-8-17-1 8 2 13 8 17ZM15 38c-7 1-9 7-7 13 5-2 8-7 7-13ZM29 38c7 1 9 7 7 13-5-2-8-7-7-13Z", "main") + p("M11 38h22l-4 18H15z", "pop") + l("M218-2400V19", "main", 1.5) + p("M204 32q0-14 14-14t14 14z", "lit")
+    + r(12, 82, 28, 28, "main", 2) + r(9, 78, 34, 6, "deep", 2) + r(202, 74, 30, 5, "main", 2) + l("M206 79v31M228 79v31M206 96h22", "main", 3.5) + r(209, 62, 15, 12, "lit", 3)
+    + r(60, 8, 120, 102, "main", 4) + r(56, 4, 128, 7, "deep", 2) + r(66, 16, 108, 56, "deep", 2) + r(66, 42, 108, 4, "main") + r(66, 68, 108, 4, "main")
+    + r(72, 25, 13, 17, "lit", 3) + r(73.5, 21, 10, 5, "pop", 1) + r(89, 25, 13, 17, "mid", 3) + r(90.5, 21, 10, 5, "lit", 1) + r(106, 28, 13, 14, "pop", 3) + r(107.5, 24, 10, 5, "lit", 1)
+    + r(130, 37, 34, 5, "lit", 2) + r(132, 32, 30, 5, "pop", 2) + r(134, 27, 26, 5, "lit", 2)
+    + p("M72 54h22q0 14-11 14t-11-14z", "lit") + r(102, 56, 15, 12, "main", 2) + l("M117 59h3v5h-3", "main", 2) + r(130, 50, 12, 18, "pop", 2) + r(146, 54, 20, 14, "lit", 2)
+    + r(66, 77, 52, 28, "mid", 2) + r(122, 77, 52, 28, "mid", 2) + l("M112 86v10M128 86v10", "lit", 3) + r(60, 108, 120, 5, "deep", 1),
+  fridge: floor + r(-1200, 70, 1264, 40, "main") + Array.from({ length: 16 }, (_, i) => 26 - i * 38).map((x) => l(`M${x} 78v28`, "deep", 1.2) + l(`M${x + 14} 82h10`, "lit", 1.8)).join("") + r(-1200, 66, 1264, 6, "lit") + r(176, 70, 1200, 40, "main") + Array.from({ length: 16 }, (_, i) => 214 + i * 38).map((x) => l(`M${x} 78v28`, "deep", 1.2) + l(`M${x - 24} 82h10`, "lit", 1.8)).join("") + r(176, 66, 1200, 6, "lit") + r(-1200, 108, 2640, 5, "deep")
+    + wallShelf(-88, 20, 64) + r(-80, 6, 12, 14, "pop", 2) + r(-62, 10, 18, 10, "lit", 2) + r(262, 12, 60, 34, "lit", 2) + r(266, 16, 24, 26, "floor") + r(294, 16, 24, 26, "floor")
+    + wallShelf(8, 26, 40) + r(13, 14, 9, 12, "lit", 2) + r(26, 11, 9, 15, "pop", 2) + r(12, 48, 26, 18, "deep", 4) + l("M18 48v-4M30 48v-4", "mid", 4) + r(196, 44, 14, 22, "lit", 3) + r(198, 39, 10, 6, "pop", 1.5) + p("M216 56h20q0 10-10 10t-10-10z", "pop")
+    + r(66, 4, 108, 112, "deep", 7) + r(71, 9, 98, 26, "mid", 3) + r(71, 40, 98, 71, "lit", 3) + r(77, 14, 22, 21, "lit", 2) + r(104, 20, 26, 15, "pop", 2) + r(135, 17, 26, 18, "lit", 2)
+    + l("M71 63h98M71 86h98", "mid", 3) + r(78, 46, 10, 16, "main", 2) + r(79.5, 42.5, 7, 4, "pop", 1) + r(92, 50, 18, 12, "pop", 2) + c(122, 56, 6, "main") + c(134, 56, 6, "mid") + r(146, 45, 13, 17, "mid", 2)
+    + p("M78 74h26l-3 11H81z", "main") + c(86, 73, 4.5, "pop") + c(96, 73, 4.5, "pop") + r(114, 77, 42, 8, "mid", 2) + r(119, 70, 32, 8, "main", 2)
+    + r(77, 91, 40, 17, "mid", 2) + r(123, 91, 40, 17, "mid", 2) + l("M92 97h10M138 97h10", "deep", 2.5),
+  suitcase: floor + r(-104, 74, 78, 34, "main", 5) + r(-104, 66, 78, 15, "lit", 5) + r(-98, 54, 28, 16, "pop", 5) + r(258, 14, 72, 94, "main", 4) + l("M294 18v84M288 56v12M300 56v12", "deep", 2)
+    + p("M24 122h192l12 12H12z", "mid")
+    + r(18, 14, 46, 34, "lit", 2) + p("M22 22q8-6 15 0t8 8-9 10-10-6-4-12z", "mid") + c(52, 32, 5, "pop") + r(190, 12, 34, 42, "lit", 2) + p("M193 50l10-17 7 9 4-5 7 13z", "main") + c(213, 22, 4, "pop")
+    + r(12, 90, 40, 24, "mid", 6) + l("M22 90q0-10 10-10t10 10", "main", 3) + l("M12 99h40", "main", 2.5) + p("M192 106q0-13 13-13h2q13 0 13 13z", "pop") + p("M184 106h46q3 0 3 3.5t-3 3.5h-46q-3 0-3-3.5t3-3.5z", "lit")
+    + l("M104 34V14h32v20", "deep", 4.5) + r(98, 9, 44, 8, "deep", 4) + r(74, 110, 14, 9, "deep", 3) + r(152, 110, 14, 9, "deep", 3)
+    + r(62, 32, 116, 80, "main", 10) + r(62, 44, 116, 5, "mid") + r(62, 95, 116, 5, "mid") + r(82, 32, 10, 80, "deep") + r(148, 32, 10, 80, "deep") + r(80, 66, 14, 9, "lit", 2) + r(146, 66, 14, 9, "lit", 2)
+    + r(103, 55, 34, 13, "lit", 3) + l("M109 61.5h14", "mid", 2.5) + c(112, 83, 7, "pop") + `<g transform="rotate(-10 130 83)">${r(123, 77, 15, 11, "lit", 2)}</g>`,
 };
 
 export function roomScene(value) {
   if (!Object.hasOwn(scenes, value)) return "";
-  return `<svg class="room-art" viewBox="0 0 360 170" fill="none" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">${value === "garage" ? "" : background}${scenes[value]}</svg>`;
+  return `<svg class="room-art flat-art" viewBox="0 0 240 136" fill="none" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">${scenes[value]}</svg>`;
 }

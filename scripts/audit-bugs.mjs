@@ -18,7 +18,7 @@ async function seed(value) {
   await page.reload();
 }
 async function addRoom(name) {
-  await page.locator('main [data-add-root]').click();
+  await page.locator('.dock [data-add-root]').click();
   await page.locator('#editor [name=name]').fill(name);
   await page.locator('#editor button[type=submit]').click();
 }
@@ -34,7 +34,7 @@ try {
     await seed(raw);
     assert.match(await page.locator('main .warning').innerText(), /could not be loaded/i);
     const download = page.waitForEvent('download');
-    await page.locator('[data-export]:visible').first().click();
+    await page.locator('main [data-export]').first().click();
     const recovery = await download;
     assert.match(recovery.suggestedFilename(), /raw-recovery/);
     assert.equal(await readFile(await recovery.path(), 'utf8'), raw, 'Recovery must export the original raw value');
@@ -107,7 +107,8 @@ try {
     await clean.evaluate(data => { localStorage.setItem('haven-inventory', JSON.stringify(data)); localStorage.removeItem('haven-active-house:guest'); }, data);
     await clean.reload();
     const chooser = clean.waitForEvent('filechooser');
-    await clean.locator('[data-import]:visible').first().click();
+    await clean.locator('[data-pop-toggle="backup"]').click();
+    await clean.locator('[data-pop="backup"] [data-import]').click();
     await (await chooser).setFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(initialState())) });
     await clean.getByText('Restore this backup?').waitFor();
     const changed = structuredClone(data); changed.locations[0].name = 'External change';
@@ -123,7 +124,7 @@ try {
   await session.close();
 }
 async function addRoomClean(targetPage, name) {
-  await targetPage.locator('main [data-add-root]').click();
+  await targetPage.locator('.dock [data-add-root]').click();
   await targetPage.locator('#editor [name=name]').fill(name);
   await targetPage.locator('#editor button[type=submit]').click();
 }

@@ -1,4 +1,5 @@
 import { test, expect } from "./fixture.js";
+import { pageWidth } from "./helpers.js";
 async function fakeFirebase(page) {
   await page.route("**/src/firebase-config.json*", (r) =>
     r.fulfill({
@@ -13,12 +14,12 @@ async function fakeFirebase(page) {
  export async function createFirebaseService(){
  let callback,listener,revision=0,inventory;
  return {
- watchAuth(cb){callback=cb;queueMicrotask(()=>cb(null));return ()=>{};},
+ watchAuth(cb){callback=window.testAuth=cb;queueMicrotask(()=>cb(null));return ()=>{};},
  async login(){if(window.rejectLogin)throw Error('Google sign-in was cancelled.');callback({uid:'test-alice',displayName:'Test Alice',email:'alice@example.test',photoURL:window.testPhotoURL});},
  async logout(){callback(null);},
  async reauthenticate(){window.reauthCalls=(window.reauthCalls||0)+1;if(window.rejectReauth)throw Error('Google verification was cancelled.');},
  async deleteAccount(){window.deleteCalls=(window.deleteCalls||0)+1;if(window.failDelete)throw Error('Deletion failed offline.');inventory=undefined;revision=0;callback(null);},
- watch(uid,onValue){listener=onValue;queueMicrotask(()=>onValue(revision?{revision}:null));return ()=>{listener=null;};},
+ watch(uid,onValue,onError){listener=onValue;window.failWatch=()=>onError(Error("Connection lost."));queueMicrotask(()=>onValue(revision?{revision}:null));return ()=>{listener=null;};},
  async read(){return inventory;},
  async publish(uid,value,base){if(window.failSync)throw Error('Network unavailable. Changes remain on this device.');if(base!==revision){const e=Error('Conflict');e.code='sync/conflict';e.remote={revision};throw e;}inventory=value;revision++;queueMicrotask(()=>listener?.({revision}));return revision;},
  async getScan(){throw Error('Missing scan');}
@@ -27,6 +28,47 @@ async function fakeFirebase(page) {
     }),
   );
 }
+test("changes waiting after a lost connection stay visible inside a room on phones", async ({ page }) => {
+  await fakeFirebase(page);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  const status = page.locator("[data-account-status]");
+  await expect(page.getByRole("button", { name: "Account", exact: true })).toBeVisible();
+  await expect(page.locator("[data-save-status]")).toContainText("up to date");
+  await expect(status).toBeHidden();
+  await page.getByRole("button", { name: "Open Garage", exact: true }).click();
+  await page.evaluate(() => window.failWatch());
+  await expect(status).toBeVisible();
+  await page.getByRole("button", { name: "Add item", exact: true }).click();
+  await page.getByRole("textbox", { name: "Item name" }).fill("Offline item");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator("#editor")).toBeHidden();
+  await expect(status).toContainText("waiting to sync");
+  await expect(status).toBeVisible();
+  await status.getByRole("button", { name: "Open account", exact: true }).click();
+  await page.getByRole("button", { name: "Sync now", exact: true }).click();
+  await expect(status).toBeHidden();
+  await page.getByRole("button", { name: "Close account" }).click();
+  await page.getByRole("button", { name: "More options", exact: true }).click();
+  await page.getByRole("button", { name: "Your account", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Haven account" })).toBeVisible();
+});
+test("a room filter never outlives the inventory it came from", async ({ page }) => {
+  await fakeFirebase(page);
+  await page.addInitScript(() => {
+    if (localStorage.getItem("haven-inventory")) return;
+    localStorage.setItem("haven-inventory", JSON.stringify({ version: 1, items: [{ id: "h", locationId: "shed", name: "Hammer", notes: "" }],
+      locations: [{ id: "shed", parentId: null, name: "Shed", description: "", color: "sage" }] }));
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Tools & gear", exact: true }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await expect(page.getByRole("button", { name: "Open Garage", exact: true })).toBeVisible();
+  await expect(page.locator(".is-dimmed")).toHaveCount(0);
+});
 test("unconfigured sign-in is honest and leaves guest inventory available", async ({
   page,
 }) => {
@@ -58,8 +100,9 @@ test("signed-in avatar opens account settings and shows the profile photo on mob
   await expect(avatar).toBeVisible();
   await expect(avatar.locator("img")).toHaveAttribute("src", "https://example.test/profile.png");
   await expect.poll(() => avatar.locator("img").evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await pageWidth(page)).toBe(320);
   await page.getByRole("button", { name: "Open Living room", exact: true }).click();
+  await page.getByRole("button", { name: "Back to all rooms", exact: true }).click();
   await expect(avatar.locator("img")).toHaveAttribute("src", "https://example.test/profile.png");
   await avatar.click();
   await expect(page.getByRole("dialog", { name: "Haven account" })).toBeVisible();
@@ -310,4 +353,35 @@ test("the right-to-left confirmation works with a phone touch gesture", async ({
     await dialog.getByRole("button", { name: "Cancel", exact: true }).tap();
     await expect(dialog).toHaveCount(0);
   } finally { await context.close(); }
+});
+
+test("a room that is still landing goes away with the inventory it is from", async ({ page }) => {
+  await fakeFirebase(page);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.addInitScript(() => {
+    if (localStorage.getItem("haven-inventory")) return;
+    localStorage.setItem("haven-inventory", JSON.stringify({ version: 1, items: [], locations: ["living-room", "garage", "bathroom"]
+      .map((id) => ({ id, parentId: null, name: `Private ${id}`, description: "", color: "sage" })) }));
+  });
+  await page.goto("/");
+  const name = page.locator('[data-tile="garage"] .card-name'), from = await name.boundingBox(), to = await page.locator('[data-tile="bathroom"]').boundingBox();
+  await page.mouse.move(from.x + 10, from.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+  await expect(page.locator(".room-drag-copy")).toBeVisible();
+  // Looks in each frame, as the room only takes a moment to land.
+  await page.evaluate(() => {
+    window.leaked = false;
+    (function look() {
+      if (document.querySelector('[data-tile="garage"] .card-name')?.textContent === "Garage" && document.body.textContent.includes("Private")) window.leaked = true;
+      requestAnimationFrame(look);
+    })();
+    addEventListener("pointerup", () => window.testAuth({ uid: "test-alice", displayName: "Test Alice", email: "alice@example.test" }));
+  });
+  await page.mouse.up();
+  await expect(name).toHaveText("Garage");
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.leaked)).toBe(false);
+  // The new rooms can be dragged at once.
+  await expect(page.locator(".is-held, .room-drag-copy")).toHaveCount(0);
 });

@@ -1,9 +1,16 @@
-import { locationImage, itemImage, imageFields, bindImagePicker } from "./location-images.js";
+import { newId } from "./new-id.js";
+import "@fontsource-variable/inter/wght.css";
+import "@fontsource/instrument-serif/400.css";
+import "./fonts.css";
+import { locationImage, itemImage, imageOf, savedImage, imageFields, bindImagePicker } from "./location-images.js";
+import "./themes.css";
 import "./style.css";
 import "./features.css";
-import "./themes.css";
+import "./drawings.css";
 import "./account.css";
 import { setupInventoryDrag } from "./inventory-drag.js";
+import { setupRoomBoard } from "./room-board.js";
+import { closeRows, placeRooms, reorderRooms, resetRoomSizes, resizeRoom } from "./room-layout.js";
 import { setupAccount } from "./account.js";
 import { houseSwitcherMarkup, bindHouseSwitcher } from "./house-switcher.js";
 import "./house-switcher.css";
@@ -17,35 +24,10 @@ import {
   stageBackup,
   getAssetScope,
 } from "./scan-storage.js";
-import { initialState, validState, createIndex, descendants, searchInventory, inventoryColors } from "./store.js";
-const icons = {
-  gear: '<path d="M9.837 5.343L10.437 3.137L13.563 3.137L14.163 5.343L15.178 5.763L17.162 4.628L19.372 6.838L18.237 8.822L18.657 9.837L20.863 10.437L20.863 13.563L18.657 14.163L18.237 15.178L19.372 17.162L17.162 19.372L15.178 18.237L14.163 18.657L13.563 20.863L10.437 20.863L9.837 18.657L8.822 18.237L6.838 19.372L4.628 17.162L5.763 15.178L5.343 14.163L3.137 13.563L3.137 10.437L5.343 9.837L5.763 8.822L4.628 6.838L6.838 4.628L8.822 5.763Z"/><circle cx="12" cy="12" r="3"/>',
-  move: '<path d="M3 8h16m-4-4 4 4-4 4M21 16H5m4-4-4 4 4 4"/>',
-  home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
-  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  box: '<path d="m3 7 9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10M7.5 5l9 4"/>',
-  arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
-  folder: '<path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v10H3z"/>',
-  chevron: '<path d="m9 5 7 7-7 7"/>',
-  edit: '<path d="m15 4 5 5M4 20l5-1L21 7l-5-5L4 14z"/>',
-  trash: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/>',
-  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
-  check: '<path d="m5 12 4 4L19 6"/>',
-  leaf: '<path d="M20 3C8 2 2 8 5 15s15 4 15-12ZM5 20 16 8"/>',
-  palette: '<path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.4-3.4 1 1 0 0 1 .7-1.7H17a4 4 0 0 0 4-4C21 6.9 17 3 12 3Z"/><circle cx="7.5" cy="10" r=".75"/><circle cx="11" cy="6.5" r=".75"/><circle cx="16" cy="8" r=".75"/>',
-  close: '<path d="m6 6 12 12M6 18 18 6"/>',
-};
-const icon = (name, cls = "") =>
-  `<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.box}</svg>`;
-const esc = (s) =>
-  String(s).replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ],
-  );
+import { initialState, validState, createIndex, descendants, searchInventory, filterItems, groupHasItems, itemGroups, inventoryColors } from "./store.js";
+import { icon, esc, focusWindow } from "./ui.js";
+import { applyTheme } from "./themes.js";
+import { ITEMS_PER_PAGE, containerList, containersView, dockView, fitTile, headerView, homeView, isExpanded, itemList, itemsInside, itemsView, pinnedItems, roomView, searchResult, treeView, updateTiles } from "./views.js";
 const recoveryMessage = "Saved data could not be loaded. Editing is paused to protect it. Export the raw saved data, reload to retry, or restore a backup.";
 let guestSnapshot;
 let state = initialState(),
@@ -68,6 +50,8 @@ function preferredHouse(houses) {
   try { saved = localStorage.getItem(housePreferenceKey()); } catch {}
   return houses.some((house) => house.id === saved) ? saved : houses[0].id;
 }
+// The page this visit asked for, until the user goes somewhere else.
+let startPage = { state: history.state, hash: location.hash };
 let activeHouseId = preferredHouse(inventory.houses);
 state = inventoryForHouse(inventory, activeHouseId);
 let index = createIndex(state),
@@ -75,18 +59,59 @@ let index = createIndex(state),
   query = "",
   view = "rooms",
   highlight = null,
-  itemPage = 0;
-const ITEMS_PER_PAGE = 100;
+  itemPage = 0,
+  tileFilter = "all",
+  containerRoom = null,
+  roomMode = "board";
+try { if (localStorage.getItem("haven-room-view") === "grid") roomMode = "grid"; } catch {}
+// How many matches each room tile lists, once the user asks for more.
+const matchLimits = new Map();
+// Rooms and containers the user opened or closed in the Spaces tree.
+const expanded = new Map();
+// What each page in this tab's history was showing, so Back and Forward return
+// to it. Kept in memory: a reload starts fresh, and a new inventory clears it.
+const visited = new Map();
+// crypto.randomUUID is missing on plain HTTP, where the app must still open.
+const newPageKey = () => `${Date.now()}-${Math.random()}`;
+let pageKey = newPageKey();
 const root = document.querySelector("#app");
 const inventoryChanges = new EventTarget();
 let inventoryEpoch = 0;
+// Counts the times that the page went over to other data: of another house, account or tab.
+let replacements = 0;
+// Saves made on the page itself, without a form, take turns. Each starts from what
+// the one before it left, as a save that is overtaken by another one is dropped.
+let savesUnderway, stopWaiting = () => {}, replaced;
+function forgetSaves() {
+  stopWaiting(false);
+  savesUnderway = Promise.resolve();
+  replaced = new Promise((resolve) => { stopWaiting = resolve; });
+}
+forgetSaves();
+// Ends what belongs to the inventory that is going away: its messages, and the saves that still wait.
+function leaveInventory() {
+  // Messages may name things from it.
+  document.querySelector("#toast.visible")?.classList.remove("visible");
+  inventoryEpoch++;
+  replacements++;
+  forgetSaves();
+}
 let cancelDrag = () => {};
+// Whose rooms the page shows.
+let shownScope = getAssetScope();
+let board = { layout() {}, cancel() {}, reset() {}, visibleRows: () => Infinity };
 let unbindHouseSwitcher = () => {};
+const formClosedMessage = "Your inventory was updated, so the open form was closed without saving.";
 const account = setupAccount({
   guestSnapshot,
   storageIssue: () => storageIssue,
   replace(next, options = {}) {
-    inventoryEpoch++;
+    const shown = document.querySelector("#toast.visible");
+    const closesForm = document.querySelector("#editor")?.open || shown?.textContent === formClosedMessage;
+    leaveInventory();
+    // The same person's rooms go on moving when a change arrives from another device.
+    if (shownScope !== getAssetScope()) board.reset();
+    shownScope = getAssetScope();
     storageIssue = options.storageIssue || "";
     inventory = withHouses(next);
     activeHouseId = inventory.houses.some((house) => house.id === options.houseId)
@@ -99,18 +124,35 @@ const account = setupAccount({
     view = "rooms";
     highlight = null;
     itemPage = 0;
-    history.replaceState(historyEntry(), "", "#");
-    render();
+    tileFilter = "all";
+    containerRoom = null;
+    matchLimits.clear();
+    expanded.clear();
+    visited.clear();
+    if (options.keepPage) {
+      // The first route may have run before the account's rooms were known.
+      if (startPage) history.replaceState(startPage.state, "", startPage.hash || "#");
+      route();
+    } else {
+      startPage = null;
+      history.replaceState(historyEntry(), "", "#");
+      render();
+    }
+    if (closesForm) toast(formClosedMessage);
     inventoryChanges.dispatchEvent(new Event("replace"));
   },
 });
 function save(next, options = {}) {
   return saveInventory(replaceHouseInventory(inventory, activeHouseId, pruneScanLinks(next)), options);
 }
+// Why the last save failed, so the open form can say more than "try again".
+let saveFailure = "";
 async function saveInventory(next, options = {}) {
   const version = inventoryEpoch, owner = account.authEpoch, scope = getAssetScope();
+  const houseId = activeHouseId, shown = replacements;
   const editor = document.querySelector("#editor");
-  const ownsEditor = editor?.open ? editorOwner(editor) : () => true;
+  // A save that a form did not start does not depend on it.
+  const ownsEditor = editor?.open && !options.background ? editorOwner(editor) : () => true;
   const isCurrent = () => inventoryEpoch === version && account.authEpoch === owner &&
     getAssetScope() === scope && ownsEditor() && (options.isCurrent?.() ?? true);
   next = pruneScanLinks(withHouses(next));
@@ -132,11 +174,12 @@ async function saveInventory(next, options = {}) {
     // later aborts. Cancellation cannot undo that write or roll back its files.
     if (committed) return true;
     if (error.name === "AbortError") throw error;
-    toast(
-      error.message ||
-        "Could not save. Browser storage may be full or unavailable. Export a backup.",
-      true,
-    );
+    // It can fail long after someone went to another house or account, where it means nothing.
+    if (houseId !== activeHouseId || scope !== getAssetScope() || shown !== replacements)
+      throw new DOMException("The page has moved on from this save.", "AbortError");
+    saveFailure = error.message && error.name !== "QuotaExceededError" ? error.message
+      : "Browser storage may be full or unavailable. Export a backup.";
+    toast(saveFailure, true);
     return false;
   }
   return committed;
@@ -150,11 +193,24 @@ function rememberHouse() {
   }
 }
 function historyEntry() {
-  return { houseId: activeHouseId, scope: getAssetScope() };
+  return { houseId: activeHouseId, scope: getAssetScope(), key: pageKey };
+}
+function rememberPage() {
+  visited.set(pageKey, { query: current ? "" : query, tileFilter, containerRoom, itemPage, limits: [...matchLimits] });
+}
+function leavePage() {
+  rememberPage();
+  history.replaceState({ ...history.state, ...historyEntry() }, "");
+}
+function pushPage(hash) {
+  startPage = null;
+  pageKey = newPageKey();
+  history.pushState(historyEntry(), "", hash);
 }
 function activateHouse(id) {
   if (id === activeHouseId || !inventory.houses.some((house) => house.id === id)) return;
-  inventoryEpoch++;
+  leaveInventory();
+  board.reset();
   activeHouseId = id;
   const remembered = rememberHouse();
   state = inventoryForHouse(inventory, activeHouseId);
@@ -165,9 +221,10 @@ function activateHouse(id) {
   return remembered;
 }
 function selectHouse(id) {
+  rememberPage();
   const remembered = activateHouse(id);
   if (remembered === undefined) return;
-  navigate();
+  navigate(null, null, { remember: false });
   root.querySelector("[data-house-toggle]")?.focus();
   toast(remembered ? `Switched to ${inventory.houses.find((house) => house.id === id).name}`
     : "House switched for this session. Browser storage is unavailable.");
@@ -178,14 +235,14 @@ function editHouse(houseId = null) {
   modal(
     house ? "Rename house" : "Add a house",
     house ? "Choose a new name. All rooms, containers, items, and scans stay in this house."
-      : "Keep each house’s rooms, containers, items, and scans in its own space. Switch houses anytime from the header.",
+      : "Keep each house’s rooms, containers, items, and scans in its own space. Switch houses anytime from the menu at the top.",
     `<label>House name<input name="name" required maxlength="${MAX_HOUSE_NAME_LENGTH}" placeholder="e.g. Lake house" value="${esc(house?.name || "")}" autocomplete="off"></label><p class="warning" data-settings-error role="alert" hidden></p>`,
     async (data, dialog, ownsEditor) => {
       try {
-        const id = house ? house.id : crypto.randomUUID();
+        const id = house ? house.id : newId();
         const next = house ? renameHouse(inventory, id, data.get("name")) : addHouse(inventory, data.get("name"), id);
         if (!await saveInventory(next)) {
-          showSettingsError(dialog, "Could not save this house. Please try again.");
+          showSettingsError(dialog, `Could not save this house. ${saveFailure}`);
           return;
         }
         if (!ownsEditor()) return;
@@ -207,220 +264,310 @@ function editHouse(houseId = null) {
     disabledReason: inventory.houses.length < 2 ? LAST_HOUSE_DELETE_MESSAGE : "",
   });
 }
-function navigate(id = null, itemId = null) {
+function navigate(id = null, itemId = null, { remember = true } = {}) {
+  if (remember) leavePage();
+  matchLimits.clear();
   current = id;
   highlight = itemId;
   query = "";
   view = "rooms";
-  const itemOffset = itemId ? (index.items.get(id) || []).findIndex((item) => item.id === itemId) : 0;
-  itemPage = Math.floor(Math.max(0, itemOffset) / ITEMS_PER_PAGE);
-  history.pushState(historyEntry(), "", id ? `#room/${encodeURIComponent(id)}` : "#");
+  tileFilter = "all";
+  itemPage = itemId ? pageOf(itemId) : 0;
+  pushPage(id ? `#room/${encodeURIComponent(id)}` : "#");
   render();
   if (itemId)
     requestAnimationFrame(() =>
       document
         .getElementById(`item-${itemId}`)
-        ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+        ?.scrollIntoView({ block: "center",
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }),
     );
+  else window.scrollTo(0, 0);
 }
-function illustration() {
-  return locationImage("living");
+// The items behind the current page numbers, in the order they are shown.
+function listedItems() {
+  if (!current) return view === "items" ? filterItems(state, index, query) : [];
+  return roomMode === "grid" ? itemsInside(state, index, current) : index.items.get(current) || [];
 }
-function card(l) {
-  const summary = index.summaries.get(l.id),
-    direct = summary.preview,
-    sub = index.children.get(l.id) || [];
-  return `<article class="room-card ${l.color}" data-drop-location="${esc(l.id)}" ${l.parentId !== null ? `draggable="true" data-drag-kind="container" data-drag-id="${esc(l.id)}"` : ""}><button class="card-open" data-open="${esc(l.id)}" aria-label="Open ${esc(l.name)}"><div class="card-image">${locationImage(l.image) || (l.parentId === null ? illustration() : `<div class="container-art">${icon("folder")}</div>`)}<span class="type-tag">${icon(l.parentId === null ? "home" : "folder")}${l.parentId === null ? "ROOM" : "CONTAINER"}</span><span class="open-circle">${icon("arrow")}</span></div><div class="card-body"><div class="card-title"><h3>${esc(l.name)}</h3><span>${summary.count} item${summary.count === 1 ? "" : "s"}</span></div>${view === "containers" ? `<div class="container-path">${esc(index.path(l.parentId))}</div>` : ""}<p>${esc(l.description || "A little space for your things.")}</p><div class="item-preview">${
-    direct.length
-      ? direct
-          .slice(0, 3)
-          .map((i) => `<span>${esc(i.name)}</span>`)
-          .join("")
-      : '<span class="empty-chip">Ready for your first item</span>'
-  }${summary.count > 3 ? `<span>+${summary.count - 3}</span>` : ""}</div><div class="card-foot">${icon("box")} ${sub.length ? `${sub.length} container${sub.length === 1 ? "" : "s"}` : "No containers yet. Room to begin."}${icon("chevron")}</div></div></button><button class="icon-button card-settings" data-location-settings="${esc(l.id)}" aria-label="Settings for ${esc(l.name)}" title="${l.parentId === null ? "Edit or delete" : "Edit, move, or delete"} ${esc(l.name)}">${icon("gear")}</button></article>`;
+function pageOf(itemId) {
+  return Math.floor(Math.max(0, listedItems().findIndex((item) => item.id === itemId)) / ITEMS_PER_PAGE);
+}
+function openList(name, roomId = null) {
+  leavePage();
+  matchLimits.clear();
+  current = null;
+  highlight = null;
+  view = name;
+  query = "";
+  itemPage = 0;
+  containerRoom = roomId;
+  pushPage(`#${name}`);
+  render();
+  window.scrollTo(0, 0);
+}
+const defaultRoomArt = () => locationImage("living");
+function viewContext() {
+  return {
+    state, index, query, view, highlight, expanded, matchLimits,
+    houseName: inventory.houses.find((house) => house.id === activeHouseId).name,
+    location: index.byId.get(current),
+    filter: tileFilter, roomFilter: containerRoom, mode: roomMode, page: itemPage,
+    pinned: pinnedItems(state),
+  };
 }
 function render() {
   cancelDrag();
+  board.cancel();
   unbindHouseSwitcher();
+  openPop = null;
   const previousEditor = root.querySelector("#editor");
   if (previousEditor) {
     previousEditor.close();
     clearClosedEditor({ currentTarget: previousEditor });
   }
   if (current && !index.byId.has(current)) current = null;
-  const room = index.byId.get(current),
-    rooms = index.children.get(null) || [],
-    containers = state.locations.filter((location) => location.parentId !== null),
-    children = index.children.get(current) || [],
-    own = index.items.get(current) || [];
-  root.innerHTML = `<aside class="sidebar"><a href="#" class="brand" aria-label="Haven home">${icon("home")}<span>haven<span class="brand-dot">.</span></span></a><div class="workspace-label">YOUR PERSONAL SPACE</div><button class="nav-link ${!current && view === "rooms" ? "active" : ""}" data-home>${icon("home")} My home <span>${rooms.length}</span></button><button class="nav-link ${view === "containers" ? "active" : ""}" data-all-containers>${icon("folder")} All containers <span>${containers.length}</span></button><button class="nav-link ${view === "items" ? "active" : ""}" data-all>${icon("box")} All items <span>${state.items.length}</span></button><div class="sidebar-section">MY ROOMS <button class="icon-button" data-add-root aria-label="Add room">${icon("plus")}</button></div><nav class="room-nav">${rooms.map((l) => `<button class="nav-link ${current === l.id ? "selected" : ""}" data-open="${esc(l.id)}" data-drop-location="${esc(l.id)}"><span class="room-dot ${l.color}"></span>${esc(l.name)}</button>`).join("")}</nav><div class="sidebar-bottom"><div class="little-house">${icon("leaf")}</div><h4>A little less looking.<br>A little more living.</h4><p>A home for everything you own.</p><div class="local-status"><span></span><span data-save-status>Saved on this device</span></div><button class="backup" data-export>${icon("download")} Export a backup</button><button class="backup" data-import>${icon("folder")} Restore a backup</button></div></aside><div class="main-shell"><header><div class="search-wrap">${icon("search")}<input id="search" type="search" placeholder="Find anything in your home…" value="${esc(query)}" aria-label="Search items and rooms" autocomplete="off"><kbd>/</kbd><div id="search-results" class="search-results" hidden></div></div><div class="header-right"><div class="theme-control">${icon("palette")}<select class="theme-picker" data-theme-picker aria-label="Color theme" title="Color theme"><option value="light">Light</option><option value="dark">Dark</option><option value="oled">OLED black</option><option value="grey">Dark grey</option><option value="rose">Rose</option><option value="aqua">Aqua</option><option value="midnight">Midnight</option><option value="plum">Plum</option><option value="linen">Linen</option><option value="lavender">Lavender</option></select>${icon("chevron", "theme-chevron")}</div><button class="account-button" data-account title="Sign up or sign in with Google">Sign in</button><button class="avatar" type="button" data-account-avatar aria-label="Account" title="Manage your account" hidden>H</button></div></header><div data-account-status hidden></div><main>${storageIssue ? `<div class="warning">${esc(storageIssue)}</div>` : ""}<div class="breadcrumb"><button data-home>My home</button>${room ? breadcrumb(room) : `<span>/</span><span>${view === "containers" ? "All containers" : view === "items" ? "All items" : "Overview"}</span>`}</div><div class="page-heading"><div><div class="eyebrow">${room ? "A PLACE FOR THE DETAILS" : "A PLACE FOR EVERYTHING"}</div><h1>${room ? esc(room.name) : view === "containers" ? "All your containers." : view === "items" ? "All your things." : "Home, organized."}</h1><p>${room ? esc(room.description || "Give every little thing a place to belong.") : view === "containers" ? "Every drawer, shelf, and box, all in one place." : view === "items" ? "Everything you’ve saved, all in one place." : "Less searching. More living. Know exactly where everything belongs."}</p></div><div class="heading-actions">${room ? `${room.parentId !== null ? `<button class="secondary" data-move-container>${icon("move")} Move container</button>` : ""}<button class="icon-button border" data-edit-location aria-label="Edit location">${icon("edit")}</button><button class="icon-button border" data-delete-location aria-label="Delete location">${icon("trash")}</button><button class="primary" data-add-item>${icon("plus")} Add item</button>` : `<button class="primary" data-add-root>${icon("plus")} Add room</button>`}</div></div>${!room && view === "rooms" ? `<div class="stats"><div>${icon("home")}<span><strong>${rooms.length}</strong> Room${rooms.length === 1 ? "" : "s"}</span></div><div>${icon("box")}<span><strong>${state.items.length}</strong> Items tucked away</span></div><div>${icon("folder")}<span><strong>${state.locations.length - rooms.length}</strong> Containers</span></div><div class="stats-note">${icon("check")} A clearer space, a clearer mind.</div></div>` : ""}${room ? scanSection(room) : ""}${view === "containers" ? containerSection(containers) : view === "items" ? itemSection(state.items, true) : `<section><div class="section-heading"><h2>${room ? "Containers & areas" : "Your rooms"} <span>${children.length}</span></h2><span class="section-hint">${room ? "Every space has a place" : "Make yourself at home"}</span></div><div class="room-grid">${children.map(card).join("")}<button class="add-card" data-add-location><span class="add-circle">${icon("plus")}</span><h3>${room ? "Add a container" : "Add a room"}</h3><p>${room ? "A drawer, a shelf, a box…" : "A new space for your things"}</p></button></div></section>${room ? itemSection(own, false) : ""}`}</main><div class="mobile-backup"><button class="backup" data-export>Export a backup</button><button class="backup" data-import>Restore a backup</button></div><footer><span>Less clutter. More calm.</span><span>Made for the things that matter.</span></footer></div><div id="toast" role="status"></div><dialog id="editor"></dialog>`;
-  root.querySelector("header").insertAdjacentHTML("afterbegin", houseSwitcherMarkup({ houses: inventory.houses, activeHouseId }));
-  root.querySelector(".breadcrumb [data-home]").textContent = inventory.houses.find((house) => house.id === activeHouseId).name;
-  bind();
-}
-function breadcrumb(room) {
-  const chain = [];
-  let p = room;
-  while (p) {
-    chain.push(p);
-    p = index.byId.get(p.parentId);
-  }
-  return chain
-    .reverse()
-    .map(
-      (l) =>
-        `<span>/</span><button data-open="${esc(l.id)}" data-drop-location="${esc(l.id)}">${esc(l.name)}</button>`,
-    )
-    .join("");
-}
-function containerSection(containers) {
-  return `<section class="containers-section"><div class="section-heading"><h2>Your containers <span>${containers.length}</span></h2><span class="section-hint">Every space has a place</span></div>${containers.length ? `<div class="room-grid">${containers.map(card).join("")}</div>` : `<div class="empty-items">${icon("folder")}<h3>A place for your first container.</h3><p>Open a room to add a drawer, shelf, or box.</p></div>`}</section>`;
-}
-function itemSection(items, all) {
-  const pages = Math.ceil(items.length / ITEMS_PER_PAGE);
-  itemPage = Math.max(0, Math.min(itemPage, pages - 1));
-  const visible = items.slice(itemPage * ITEMS_PER_PAGE, (itemPage + 1) * ITEMS_PER_PAGE);
-  const pagination = pages > 1 ? `<nav class="item-pagination" aria-label="Inventory pages"><button class="secondary" data-item-page="${itemPage - 1}" ${itemPage === 0 ? "disabled" : ""}>Previous items</button><span role="status">Page ${itemPage + 1} of ${pages}</span><button class="secondary" data-item-page="${itemPage + 1}" ${itemPage + 1 === pages ? "disabled" : ""}>Next items</button></nav>` : "";
-  return `<section class="items-section"><div class="section-heading"><h2>${all ? "Your inventory" : "Items in this space"} <span>${items.length}</span></h2>${!all ? `<button class="text-button" data-add-item>${icon("plus")} Add item</button>` : ""}</div>${items.length ? `<div class="item-list">${visible.map((i) => `<article id="item-${esc(i.id)}" class="item-row ${i.color || "sage"} ${highlight === i.id ? "highlight" : ""}" draggable="true" data-drag-kind="item" data-drag-id="${esc(i.id)}"><div class="item-symbol">${itemImage(i.image) || icon("box")}</div><div class="item-info"><h3>${esc(i.name)}</h3><p>${esc(i.notes || "No extra details")}${all ? `<button class="item-path" data-find="${esc(i.id)}">${esc(index.path(i.locationId))} ${icon("arrow")}</button>` : ""}</p></div><button class="icon-button" data-move-item="${esc(i.id)}" aria-label="Move ${esc(i.name)}">${icon("move")}</button><button class="icon-button" data-edit-item="${esc(i.id)}" aria-label="Settings for ${esc(i.name)}" title="Edit, move, or delete ${esc(i.name)}">${icon("gear")}</button><button class="icon-button" data-delete-item="${esc(i.id)}" aria-label="Delete ${esc(i.name)}">${icon("trash")}</button></article>`).join("")}</div>${pagination}` : `<div class="empty-items">${icon("box")}<h3>A place for your first find.</h3><p>${all ? "Open a room to add your first item." : "Add an item and a few details so it’s easy to find later."}</p>${!all ? '<button class="secondary" data-add-item>Add your first item</button>' : ""}</div>`}</section>`;
-}
-function bind() {
+  if (containerRoom && index.byId.get(containerRoom)?.parentId !== null) containerRoom = null;
+  // A filter goes away with the last thing it could show.
+  if (itemGroups[tileFilter] ? !groupHasItems(state, index, tileFilter)
+    : tileFilter === "scan" && !(index.children.get(null) || []).some((room) => index.scanByLocation.has(room.id))) tileFilter = "all";
+  const ctx = viewContext(), { location } = ctx;
+  const warning = storageIssue ? `<div class="warning storage-warning"><span>${esc(storageIssue)}</span><span class="warning-actions"><button class="secondary" data-export>Export raw data</button><button class="secondary" data-import>Restore backup</button></span></div>` : "";
+  const page = location ? roomView(ctx) : view === "containers" ? containersView(ctx) : view === "items" ? itemsView(ctx) : homeView(ctx);
+  const message = root.querySelector("#toast.visible");
+  root.innerHTML = `<div class="shell ${location ? "in-room" : ""}">${headerView({ inRoom: Boolean(location), query, houseSwitcher: houseSwitcherMarkup({ houses: inventory.houses, activeHouseId }) })}<div data-account-status hidden></div><main ${location ? `class="studio ${location.color}"` : ""}>${warning}${page}</main>${location ? "" : dockView(ctx)}</div><div id="toast" role="status"></div><dialog id="editor"></dialog>`;
+  // A message stays for its full time, even if the page changes under it.
+  if (message) root.querySelector("#toast").replaceWith(message);
   unbindHouseSwitcher = bindHouseSwitcher({
     root, houses: inventory.houses, activeHouseId, onSelect: selectHouse,
     onAdd: () => editHouse(), onRename: () => editHouse(activeHouseId),
     onDelete: () => deleteHouse(activeHouseId),
   });
   account.bind();
-  root.querySelectorAll("[data-item-page]").forEach((button) => {
-    button.onclick = () => {
-      const direction = Number(button.dataset.itemPage) > itemPage ? "Next items" : "Previous items";
-      itemPage = Number(button.dataset.itemPage);
-      render();
-      const buttons = [...root.querySelectorAll("[data-item-page]")];
-      (buttons.find((entry) => entry.textContent === direction && !entry.disabled)
-        || buttons.find((entry) => !entry.disabled))?.focus();
-      root.querySelector(".items-section")?.scrollIntoView({ block: "start" });
-    };
+  const search = root.querySelector("#search");
+  if (search) {
+    search.oninput = () => { query = search.value; updateSearch(); };
+    if (location) search.onfocus = updateSearch;
+  }
+  if (!location && view === "rooms" && (query || tileFilter !== "all")) updateTiles(root, ctx);
+  // On a page without the board, this takes back the height that the board gave the page.
+  board.layout();
+  showCurrent();
+}
+// Scrolls the chip rows and the path to the space that is open.
+function showCurrent() {
+  root.querySelectorAll('.chip-row [aria-current="true"]').forEach((chip) => {
+    const row = chip.parentElement;
+    row.scrollLeft = chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2;
   });
-  root.querySelectorAll("[data-location-settings]").forEach((button) => {
-    button.onclick = () => editLocation(index.byId.get(button.dataset.locationSettings), null);
-  });
-  const picker = root.querySelector("[data-theme-picker]");
-  picker.value = document.documentElement.dataset.theme;
-  picker.onchange = () => {
-    const theme = picker.value;
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.dataset.colorScheme =
-      ["dark", "oled", "grey", "midnight", "plum"].includes(theme) ? "dark" : "light";
-    try {
-      localStorage.setItem("haven-theme", theme);
-    } catch {
-      toast(
-        "Theme changed for this session. Browser storage is unavailable.",
-        true,
-      );
-    }
-  };
-  root
-    .querySelector("[data-room-scan]")
-    ?.addEventListener("click", showRoomScan);
-  root
-    .querySelectorAll("[data-move-item]")
-    .forEach((b) => (b.onclick = () => moveItem(b.dataset.moveItem)));
-  root
-    .querySelectorAll("[data-open]")
-    .forEach((b) => (b.onclick = () => navigate(b.dataset.open)));
-  root
-    .querySelectorAll("[data-home]")
-    .forEach((b) => (b.onclick = () => navigate()));
-  root.querySelector("[data-all-containers]").onclick = () => {
-    current = null;
-    view = "containers";
-    query = "";
-    itemPage = 0;
-    history.pushState(historyEntry(), "", "#containers");
-    render();
-  };
-  root.querySelector("[data-all]").onclick = () => {
-    current = null;
-    view = "items";
-    query = "";
-    itemPage = 0;
-    history.pushState(historyEntry(), "", "#items");
-    render();
-  };
-  root
-    .querySelectorAll("[data-add-root]")
-    .forEach((b) => (b.onclick = () => editLocation(null, null)));
-  root
-    .querySelector("[data-add-location]")
-    ?.addEventListener("click", () => editLocation(null, current));
-  root
-    .querySelectorAll("[data-add-item]")
-    .forEach((b) => (b.onclick = () => editItem()));
-  root
-    .querySelector("[data-edit-location]")
-    ?.addEventListener("click", () =>
-      editLocation(index.byId.get(current), null),
-    );
-  root
-    .querySelector("[data-move-container]")
-    ?.addEventListener("click", () => moveContainer(current));
-  root
-    .querySelector("[data-delete-location]")
-    ?.addEventListener("click", () => deleteLocation(current));
-  root
-    .querySelectorAll("[data-edit-item]")
-    .forEach(
-      (b) =>
-        (b.onclick = () =>
-          editItem(state.items.find((i) => i.id === b.dataset.editItem))),
-    );
-  root.querySelectorAll("[data-delete-item]").forEach(
-    (b) => (b.onclick = () => deleteItem(b.dataset.deleteItem)),
-  );
-  root.querySelectorAll("[data-find]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        const i = state.items.find((i) => i.id === b.dataset.find);
-        navigate(i.locationId, i.id);
-      }),
-  );
-  root.querySelector("#search").oninput = (e) => {
-    query = e.target.value;
-    showSearch();
-  };
-  root.querySelector("#search").onfocus = showSearch;
-  root
-    .querySelectorAll("[data-export]")
-    .forEach((b) => (b.onclick = exportData));
-  root
-    .querySelectorAll("[data-import]")
-    .forEach((b) => (b.onclick = importData));
+  const path = root.querySelector(".breadcrumb");
+  if (!path) return;
+  measureBanner();
+  path.onscroll = () => path.classList.toggle("is-cut", path.scrollLeft > 1);
+  path.scrollLeft = path.scrollWidth;
+}
+// Keyboard focus scrolls to just below the banner, whose height varies.
+function measureBanner() {
+  const banner = root.querySelector(".studio-banner");
+  if (banner) root.style.setProperty("--banner", `${banner.offsetHeight}px`);
+}
+let shownWidth = innerWidth;
+window.addEventListener("resize", () => {
+  // Phones also resize when their toolbars hide; only a new width moves the rows.
+  if (innerWidth !== shownWidth) showCurrent();
+  else measureBanner();
+  shownWidth = innerWidth;
+  board.cancel();
+  board.layout();
+  fitPop();
+});
+// Text gets wider once the fonts arrive.
+document.fonts?.ready.then(() => { showCurrent(); board.layout(); });
+// Typing updates only the results, so the search field keeps its focus and caret.
+function updateSearch() {
+  if (current) return showSearch();
+  if (view === "rooms") {
+    matchLimits.clear();
+    if (query.trim()) tileFilter = "all";
+    showMatches();
+    return;
+  }
+  itemPage = 0;
+  updateList();
+}
+function showMatches() {
+  updateTiles(root, viewContext());
+  board.layout();
+}
+function updateList() {
+  root.querySelector("[data-list]").innerHTML = view === "items" ? itemList(viewContext()) : containerList(viewContext());
 }
 function showSearch() {
-  const panel = document.querySelector("#search-results"),
-    q = query.trim().toLowerCase();
-  if (!q) {
+  const panel = document.querySelector("#search-results");
+  if (!panel) return;
+  if (!query.trim()) {
     panel.hidden = true;
     return;
   }
-  const { total, results } = searchInventory(index, q);
+  const { total, results } = searchInventory(index, query);
   panel.hidden = false;
-  panel.innerHTML = `<div class="results-label">${total} results${total > 30 ? " · showing first 30" : ""}</div>${
-    results
-      .map(
-        (r) =>
-          `<button class="search-result" data-target="${esc(r.id)}" data-item="${esc(r.item || "")}">${icon(r.type)}<span><strong>${esc(r.name)}</strong><small>${esc(r.path)}</small></span>${icon("arrow")}</button>`,
-      )
-      .join("") ||
-    '<p class="no-results">No matches yet. Try an item, room, or detail.</p>'
-  }`;
-  panel
-    .querySelectorAll("button")
-    .forEach(
-      (b) => (b.onclick = () => navigate(b.dataset.target, b.dataset.item)),
-    );
+  panel.innerHTML = `<div class="results-label">${total} result${total === 1 ? "" : "s"}${total > 30 ? " · showing first 30" : ""}</div>${
+    results.map(searchResult).join("") || '<p class="no-results">No matches yet. Try an item, room, or detail.</p>'}`;
 }
+function focusSearch() {
+  closePop();
+  if (!root.querySelector("#search")?.offsetParent) navigate();
+  root.querySelector("#search")?.focus();
+}
+// One popover is open at a time. They stay in the page so status text can update.
+let openPop = null;
+function closePop(restoreFocus = false) {
+  if (!openPop) return;
+  const { panel, toggle } = openPop;
+  openPop = null;
+  panel.hidden = true;
+  toggle.setAttribute("aria-expanded", "false");
+  root.querySelectorAll("[data-pop-scrim]").forEach((scrim) => { scrim.hidden = true; });
+  if (restoreFocus && toggle.isConnected) toggle.focus();
+}
+// Menus that drop down scroll inside short windows. Spaces opens upward.
+function fitPop() {
+  const panel = openPop?.panel;
+  if (panel && panel.dataset.pop !== "spaces") panel.style.maxHeight = `${Math.max(140, innerHeight - panel.getBoundingClientRect().top - 10)}px`;
+}
+function togglePop(toggle, moveFocus = true) {
+  const name = toggle.dataset.popToggle, wasOpen = openPop?.toggle === toggle;
+  closePop();
+  if (wasOpen) return;
+  const panel = root.querySelector(`[data-pop="${name}"]`);
+  if (name === "spaces") {
+    panel.querySelector("[data-tree]").innerHTML = treeView(viewContext());
+    root.querySelector("[data-pop-scrim]").hidden = false;
+  }
+  panel.hidden = false;
+  toggle.setAttribute("aria-expanded", "true");
+  openPop = { panel, toggle };
+  panel.scrollTop = 0;
+  fitPop();
+  if (name === "spaces" && moveFocus) (panel.querySelector(".tree-open") || panel.querySelector("button")).focus({ preventScroll: true });
+}
+function toggleBranch(button) {
+  const id = button.dataset.treeToggle, tree = button.closest("[data-tree]"), ctx = viewContext();
+  const roots = tree.dataset.tree ? [index.byId.get(tree.dataset.tree)] : index.children.get(null) || [];
+  expanded.set(id, !isExpanded(ctx, index.byId.get(id), roots.length));
+  tree.innerHTML = treeView(ctx, roots);
+  const toggle = [...tree.querySelectorAll("[data-tree-toggle]")].find((entry) => entry.dataset.treeToggle === id);
+  if (!toggle) return;
+  // The arrow is a new element, so it turns only if it first shows the old state.
+  const open = toggle.getAttribute("aria-expanded");
+  toggle.setAttribute("aria-expanded", String(open !== "true"));
+  getComputedStyle(toggle.querySelector(".icon")).transform;
+  toggle.setAttribute("aria-expanded", open);
+  toggle.focus();
+}
+function setTheme(theme) {
+  applyTheme(theme);
+  let saved = true;
+  try {
+    localStorage.setItem("haven-theme", theme);
+  } catch {
+    saved = false;
+  }
+  render();
+  root.querySelector('[data-pop-toggle="theme"]').focus();
+  if (!saved) toast("Theme changed for this session. Browser storage is unavailable.", true);
+}
+function setRoomMode(mode) {
+  if (mode === roomMode) return;
+  roomMode = mode;
+  itemPage = 0;
+  try { localStorage.setItem("haven-room-view", mode); } catch {}
+  render();
+  const control = root.querySelector(`.segmented [data-room-mode="${mode}"]`);
+  (control.offsetParent ? control : root.querySelector('[data-pop-toggle="room-tools"]')).focus();
+}
+function changePage(button) {
+  itemPage = Number(button.dataset.itemPage);
+  if (current) render();
+  else updateList();
+  const section = root.querySelector(".items-section");
+  // From here, Tab goes to the first item rather than on from the end of the list.
+  section.tabIndex = -1;
+  section.focus({ preventScroll: true });
+  section.scrollIntoView({ block: "start" });
+}
+// Each button carries one of these data attributes; its value is passed along.
+const actions = {
+  popToggle: (_, button) => togglePop(button),
+  treeToggle: (_, button) => toggleBranch(button),
+  home: () => navigate(),
+  open: (id) => navigate(id),
+  up: () => navigate(index.byId.get(current)?.parentId ?? null),
+  target: (id, button) => navigate(id, button.dataset.item || null),
+  find: (id) => navigate(index.itemById.get(id).locationId, id),
+  all: () => openList("items"),
+  allContainers: () => openList("containers"),
+  roomContainers: (id) => openList("containers", id),
+  moreMatches(id) {
+    const list = root.querySelector(`[data-tile="${CSS.escape(id)}"] [data-tile-matches]`), shown = list.querySelectorAll(".search-result").length;
+    matchLimits.set(id, shown + 50);
+    showMatches();
+    list.querySelectorAll(".search-result")[shown]?.focus();
+  },
+  resetSizes() {
+    board.follow(saveBoard(() => resetRoomSizes(state), () => "Every room is back to an automatic size and place."));
+  },
+  openAccount: () => account.open(),
+  searchEverything() {
+    const words = query;
+    navigate();
+    const search = root.querySelector("#search");
+    query = search.value = words;
+    updateSearch();
+    search.focus();
+  },
+  goSearch: () => focusSearch(),
+  roomFilter(filter) {
+    matchLimits.clear();
+    tileFilter = filter;
+    query = root.querySelector("#search").value = "";
+    showMatches();
+  },
+  containerRoom(id) {
+    containerRoom = id || null;
+    root.querySelectorAll("[data-container-room]").forEach((button) =>
+      button.setAttribute("aria-pressed", String(button.dataset.containerRoom === id)));
+    updateList();
+  },
+  roomMode: (mode) => setRoomMode(mode),
+  setTheme: (theme) => setTheme(theme),
+  itemPage: (_, button) => changePage(button),
+  locationSettings: (id) => editLocation(index.byId.get(id), null),
+  roomScan: (id) => showRoomScan(id),
+  addRoot: () => editLocation(null, null),
+  addContainer: () => editLocation(null, null, true),
+  addLocation: () => editLocation(null, current),
+  addItem: () => editItem(),
+  editItem: (id) => editItem(index.itemById.get(id)),
+  editLocation: () => editLocation(index.byId.get(current), null),
+  moveContainer: () => moveContainer(current),
+  deleteLocation: () => deleteLocation(current),
+  export: () => exportData(),
+  import: () => importData(),
+};
+root.addEventListener("click", (event) => {
+  // Dialogs and the house switcher handle their own buttons.
+  if (event.target.closest("dialog, [data-house-switcher]")) return;
+  const button = event.target.closest("button");
+  if (!button) {
+    const tile = event.target.closest("[data-tile]");
+    if (tile) navigate(tile.dataset.tile);
+    return;
+  }
+  const name = Object.keys(button.dataset).find((key) => Object.hasOwn(actions, key));
+  if (!name) return;
+  if (!["popToggle", "treeToggle"].includes(name)) closePop();
+  actions[name](button.dataset[name], button);
+});
 function clearClosedEditor(event) {
   const dialog = event.currentTarget;
   if (!dialog.open) {
@@ -460,10 +607,13 @@ function modal(title, description, fields, onSubmit, label = "Save", { destructi
     form.replaceChildren();
   });
   const content = `<p class="modal-description" id="editor-description">${description}</p>${fields}`;
-  d.innerHTML = `<form><div class="modal-heading"><div><span class="eyebrow">${destructive ? "DELETE SPACE OR ITEM" : "MAKE ROOM"}</span><h2 id="editor-title">${title}</h2></div><button type="button" class="icon-button" data-cancel aria-label="Close dialog">${icon("close")}</button></div>${destructive ? `<div class="delete-content">${content}</div>` : content}<div class="modal-actions"><button type="button" class="${destructive ? "primary" : "secondary"}" data-cancel ${destructive ? "autofocus" : ""}>Cancel</button><button type="submit" class="${destructive ? "secondary destructive-action" : "primary"}">${label}</button></div></form>`;
+  d.innerHTML = `<form><div class="modal-heading"><div><h2 id="editor-title">${title}</h2></div><button type="button" class="icon-button" data-cancel aria-label="Close dialog">${icon("close")}</button></div>${destructive ? `<div class="delete-content">${content}</div>` : content}<div class="modal-actions"><button type="button" class="${destructive ? "primary" : "secondary"}" data-cancel ${destructive ? "autofocus" : ""}>Cancel</button><button type="submit" class="${destructive ? "secondary destructive-action" : "primary"}">${label}</button></div></form>`;
   const cancel = () => {
     d.close();
-    if (inventoryEpoch !== openedVersion) route();
+    if (inventoryEpoch === openedVersion) return;
+    // What was typed in the search field stays.
+    rememberPage();
+    route();
   };
   d.querySelectorAll("[data-cancel]").forEach((button) => { button.onclick = cancel; });
   d.oncancel = (event) => {
@@ -483,6 +633,9 @@ function modal(title, description, fields, onSubmit, label = "Save", { destructi
       .map((control) => [control, control.disabled]);
     controls.forEach(([control]) => { control.disabled = true; });
     try {
+      // A layout that is still being saved comes first, or one would undo the other.
+      await savesUnderway;
+      if (!ownsEditor()) return;
       await onSubmit(data, d, ownsEditor);
     } catch (error) {
       if (ownsEditor() && error.name !== "AbortError") {
@@ -499,6 +652,7 @@ function modal(title, description, fields, onSubmit, label = "Save", { destructi
   d.onclose = clearClosedEditor;
   d.showModal();
   if (destructive) d.querySelector(".modal-actions [data-cancel]").focus({ preventScroll: true });
+  else focusWindow(d);
 }
 function colorFields(selected = "sage") {
   return `<fieldset class="color-picker" aria-describedby="photo-color-help"><legend>Color</legend><div class="color-options">${inventoryColors.map((color) => `<label class="color-option ${color}"><input type="radio" name="color" value="${color}" ${selected === color ? "checked" : ""}><span>${color}</span></label>`).join("")}</div><p id="photo-color-help" class="modal-description" data-photo-color-note hidden>Your photo keeps its own colors. Choose artwork to use these colors.</p></fieldset>`;
@@ -513,7 +667,8 @@ function showSettingsError(dialog, message) {
   if (!error) return;
   error.textContent = message?.message || message;
   error.hidden = false;
-  if (dialog.classList.contains("delete-dialog")) error.scrollIntoView({ block: "nearest" });
+  // Save stays in view while the end of the form, where this message is, may not be.
+  error.scrollIntoView({ block: "nearest" });
 }
 function addDeleteOption(kind, onDelete, { disabledReason = "" } = {}) {
   const dialog = document.querySelector("#editor");
@@ -534,7 +689,10 @@ function addDeleteOption(kind, onDelete, { disabledReason = "" } = {}) {
     dialog.close();
     onDelete();
   };
-  dialog.querySelector(".modal-actions").prepend(button);
+  // On a phone it ends the form, so the bar that stays in view keeps to one row.
+  const actions = dialog.querySelector(".modal-actions");
+  if (matchMedia("(max-width: 480px)").matches) actions.before(button);
+  else actions.prepend(button);
 }
 function addImportOption(kind, destination) {
   const dialog = document.querySelector("#editor");
@@ -576,7 +734,7 @@ function importExisting(kind, destination) {
         const next = isContainer
           ? transferContainer(state, data.get("source"), destination)
           : transferItem(state, data.get("source"), destination);
-        if (!await save(next)) throw Error(`Could not save this move. Your ${kind} has not moved. Please try again.`);
+        if (!await save(next)) throw Error(`Could not save this move. Your ${kind} has not moved. ${saveFailure}`);
         if (!ownsEditor()) return;
         dialog.close();
         render();
@@ -603,33 +761,38 @@ function importExisting(kind, destination) {
     }
   };
 }
-function editLocation(l, parent) {
-  const isRoom = l ? l.parentId === null : parent === null;
+// Where a form puts something. If the user left the place alone, a move that was
+// still being saved when the form opened counts, rather than being undone.
+const chosenPlace = (chosen, shown, latest) => chosen === shown && latest ? latest : chosen;
+function editLocation(l, parent, chooseParent = false) {
+  const isRoom = l ? l.parentId === null : parent === null && !chooseParent;
   let getImage;
   modal(
     `${l ? "Edit" : "Add"} ${isRoom ? "a room" : "a container"}`,
     isRoom
       ? "Give this part of your home a name."
       : l ? "Update this container or choose a new destination." : "Create a home for the things inside this space.",
-    `<label>Name<input name="name" required maxlength="100" placeholder="${isRoom ? "e.g. Living room" : "e.g. Top drawer"}" value="${esc(l?.name || "")}"></label><label>Description <span>optional</span><textarea name="description" maxlength="500" placeholder="What makes this space yours?">${esc(l?.description || "")}</textarea></label>${colorFields(l?.color)}${imageFields(isRoom)}${l && !isRoom ? `<label>Destination<select name="parent">${destinationOptions(l.parentId, descendants(index, l.id))}</select></label><p class="modal-description">Changing destination moves everything inside. Pins showing the old position in other scans will be cleared.</p>` : ""}<p class="warning" data-settings-error role="alert" hidden></p>`,
+    `<label>Name<input name="name" required maxlength="100" placeholder="${isRoom ? "e.g. Living room" : "e.g. Top drawer"}" value="${esc(l?.name || "")}"></label><label>Description <span>optional</span><textarea name="description" maxlength="500" placeholder="What makes this space yours?">${esc(l?.description || "")}</textarea></label>${colorFields(l?.color)}${imageFields(isRoom)}${l && !isRoom ? `<label>Destination<select name="parent">${destinationOptions(l.parentId, descendants(index, l.id))}</select></label><p class="modal-description">Changing destination moves everything inside. Pins showing the old position in other scans will be cleared.</p>` : ""}${chooseParent ? `<label>Location<select name="parent">${destinationOptions(null)}</select></label>` : ""}<p class="warning" data-settings-error role="alert" hidden></p>`,
     async (data, d, ownsEditor) => {
       const name = data.get("name").trim();
       if (!name) return;
       let next = state, image;
+      const parentId = !l && !chooseParent ? parent : isRoom ? null : chosenPlace(data.get("parent"), l?.parentId, index.byId.get(l?.id)?.parentId);
       try {
         image = getImage();
-        if (l && !isRoom) next = transferContainer(state, l.id, data.get("parent"));
+        if (l && !isRoom) next = transferContainer(state, l.id, parentId);
       } catch (error) {
         showSettingsError(d, error);
         return;
       }
       const entry = {
-        id: l?.id || crypto.randomUUID(),
-        parentId: l ? (isRoom ? null : data.get("parent")) : parent,
-        image,
+        id: l?.id || newId(),
+        parentId,
+        ...savedImage(image),
         name,
         description: data.get("description").trim(),
         color: d.querySelector('input[name="color"]:checked')?.value || "sage",
+        ...(index.byId.get(l?.id)?.size && { size: index.byId.get(l.id).size }),
       };
       if (
         await save({
@@ -644,34 +807,35 @@ function editLocation(l, parent) {
         render();
         toast(l ? "Space updated" : "A new space, ready for your things");
       } else {
-        showSettingsError(d, "Could not save your changes. Please try again.");
+        showSettingsError(d, `Could not save your changes. ${saveFailure}`);
       }
     },
   );
-  getImage = bindImagePicker(document.querySelector("#editor"), l?.image,
-    isRoom ? illustration() : `<div class="container-art">${icon("folder")}</div>`, locationImage, isRoom ? "living" : null);
+  getImage = bindImagePicker(document.querySelector("#editor"), l && imageOf(l),
+    isRoom ? defaultRoomArt() : `<div class="container-art">${icon("folder")}</div>`, locationImage, isRoom ? "living" : null);
   if (l) addDeleteOption(isRoom ? "room" : "container", () => deleteLocation(l.id));
-  if (!l && !isRoom) addImportOption("container", parent);
+  if (!l && !isRoom && !chooseParent) addImportOption("container", parent);
 }
 function editItem(item) {
+  const pinned = item && state.markers?.some((marker) => marker.kind === "item" && marker.targetId === item.id);
   let getImage;
   modal(
     item ? "Edit item" : "Add an item",
     "A little detail now makes it easy to find later.",
-    `<label>Item name<input name="name" required maxlength="150" placeholder="e.g. Spare keys" value="${esc(item?.name || "")}"></label><label>Description <span>optional · Where exactly?</span><textarea name="notes" maxlength="1000" placeholder="e.g. In the small blue box, behind the books">${esc(item?.notes || "")}</textarea></label><label>Location<select name="location">${state.locations.map((l) => `<option value="${esc(l.id)}" ${l.id === (item?.locationId || current) ? "selected" : ""}>${esc(index.path(l.id))}</option>`).join("")}</select></label>${colorFields(item?.color)}${imageFields("item")}<p class="warning" data-settings-error role="alert" hidden></p>`,
+    `<label>Item name<input name="name" required maxlength="150" placeholder="e.g. Spare keys" value="${esc(item?.name || "")}"></label><label>Description <span>optional · Where exactly?</span><textarea name="notes" maxlength="1000" placeholder="e.g. In the small blue box, behind the books">${esc(item?.notes || "")}</textarea></label><label>Location<select name="location">${state.locations.map((l) => `<option value="${esc(l.id)}" ${l.id === (item?.locationId || current) ? "selected" : ""}>${esc(index.path(l.id))}</option>`).join("")}</select></label>${pinned ? '<p class="warning" data-pin-note hidden>Moving this item clears its pin from the 3D scan, so you can mark its new spot.</p>' : ""}${colorFields(item?.color)}${imageFields("item")}<p class="warning" data-settings-error role="alert" hidden></p>`,
     async (data, d, ownsEditor) => {
       const name = data.get("name").trim();
       if (!name) return;
       const entry = {
-        id: item?.id || crypto.randomUUID(),
+        id: item?.id || newId(),
         name,
         notes: data.get("notes").trim(),
-        locationId: data.get("location"),
+        locationId: chosenPlace(data.get("location"), item?.locationId, index.itemById.get(item?.id)?.locationId),
         color: d.querySelector('input[name="color"]:checked')?.value || "sage",
       };
       let next;
       try {
-        entry.image = getImage();
+        Object.assign(entry, savedImage(getImage()));
         next = item ? transferItem(state, item.id, entry.locationId) : state;
       } catch (error) {
         showSettingsError(d, error);
@@ -687,18 +851,19 @@ function editItem(item) {
       ) {
         if (!ownsEditor()) return;
         d.close();
-        const visibleItems = view === "items" ? state.items : index.items.get(current) || [];
-        const savedOffset = visibleItems.findIndex((saved) => saved.id === entry.id);
-        if (savedOffset >= 0) itemPage = Math.floor(savedOffset / ITEMS_PER_PAGE);
+        if (listedItems().some((saved) => saved.id === entry.id)) itemPage = pageOf(entry.id);
         render();
         toast("Item saved. Right where it belongs.");
       } else {
-        showSettingsError(d, "Could not save your changes. Please try again.");
+        showSettingsError(d, `Could not save your changes. ${saveFailure}`);
       }
     },
   );
-  getImage = bindImagePicker(document.querySelector("#editor"), item?.image,
+  getImage = bindImagePicker(document.querySelector("#editor"), item && imageOf(item),
     `<div class="container-art">${icon("box")}</div>`, itemImage);
+  if (pinned) document.querySelector('#editor [name="location"]').onchange = (event) => {
+    document.querySelector("#editor [data-pin-note]").hidden = event.target.value === item.locationId;
+  };
   if (item) addDeleteOption("item", () => deleteItem(item.id));
   if (!item) addImportOption("item", current);
 }
@@ -728,7 +893,7 @@ function deleteItem(id) {
     "This item and its scan pins will be removed from your inventory. This cannot be undone.",
     async (dialog) => {
       const ownsEditor = editorOwner(dialog);
-      if (!await save(removeItem(state, id))) throw Error("Could not save this deletion. Your item has not been deleted. Please try again.");
+      if (!await save(removeItem(state, id))) throw Error(`Could not save this deletion. Your item has not been deleted. ${saveFailure}`);
       if (!ownsEditor()) return;
       dialog.close();
       render();
@@ -741,8 +906,8 @@ async function finishLocationDeletion(id, options, dialog) {
   const ownsEditor = editorOwner(dialog);
   const location = index.byId.get(id);
   const keptContents = options.mode === "move" && (index.children.get(id)?.length || index.items.get(id)?.length);
-  const next = removeLocation(state, id, options);
-  if (!await save(next)) throw Error("Could not save this deletion. Nothing has been moved or deleted. Please try again.");
+  const next = closeRows(removeLocation(state, id, options), location, board.visibleRows());
+  if (!await save(next)) throw Error(`Could not save this deletion. Nothing has been moved or deleted. ${saveFailure}`);
   if (!ownsEditor()) return;
   dialog.close();
   if (current && !index.byId.has(current)) navigate(location.parentId);
@@ -773,15 +938,17 @@ async function finishHouseDeletion(id, options, dialog) {
   const house = inventory.houses.find((entry) => entry.id === id);
   const keptContents = options.mode === "move" && inventoryForHouse(inventory, id).locations.length;
   const next = removeHouse(inventory, id, options);
-  if (!await saveInventory(next)) throw Error("Could not save this deletion. Nothing has been moved or deleted. Please try again.");
+  if (!await saveInventory(next)) throw Error(`Could not save this deletion. Nothing has been moved or deleted. ${saveFailure}`);
   if (!ownsEditor()) return;
   dialog.close();
   const destination = options.destinationHouseId || options.roomDestinations?.values().next().value;
   if (options.mode === "move" && destination) activateHouse(destination);
   rememberHouse();
   inventoryChanges.dispatchEvent(new Event("replace"));
+  visited.delete(pageKey);
+  startPage = null;
   history.replaceState(historyEntry(), "", "#");
-  navigate();
+  navigate(null, null, { remember: false });
   root.querySelector("[data-house-toggle]")?.focus();
   toast(`${house.name} deleted.${keptContents ? " Contents kept safely." : ""}`);
 }
@@ -887,11 +1054,16 @@ function chooseSpaceDeletion({ name, kind, summary, destinations, moves, scanNot
 }
 let toastTimer;
 function toast(message, error = false) {
+  // An open form covers the message, so it says what went wrong itself.
+  const editor = document.querySelector("#editor");
+  if (error && editor?.open) showSettingsError(editor, message);
   const el = document.querySelector("#toast");
   el.textContent = message;
+  // Right after a render the message needs a hidden style to fade in from.
+  getComputedStyle(el).opacity;
   el.className = `visible ${error ? "error" : ""}`;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (el.className = ""), 5000);
+  toastTimer = setTimeout(() => el.classList.remove("visible"), 5000);
 }
 async function exportData() {
   try {
@@ -942,6 +1114,8 @@ function importData() {
         throw Error(
           "This backup is missing its scan files. Restore a full backup instead.",
         );
+      if (root.querySelector("#editor").open)
+        throw Error("Finish or close the open form, then choose the backup again.");
       modal(
         "Restore this backup?",
         `Replace all your houses with ${data.houses?.length || 1} house(s), ${data.locations.length} spaces, ${data.items.length} items, and ${data.scans?.length || 0} scans? Export a backup first to keep a copy of every house.`,
@@ -973,7 +1147,9 @@ function importData() {
                 inventoryEpoch !== restoredVersion || !ownsDialog()) return;
             storageIssue = "";
             dialog.close();
-            navigate();
+            visited.clear();
+            expanded.clear();
+            navigate(null, null, { remember: false });
             inventoryChanges.dispatchEvent(new Event("replace"));
             toast("All houses, inventory, and scans have been restored.");
           } catch (error) {
@@ -995,20 +1171,17 @@ function importData() {
   };
   input.click();
 }
-function scanSection(room) {
-  const scan = index.scanByLocation.get(room.id);
-  const count = index.markersByScan.get(scan?.id)?.length || 0;
-  return `<section class="scan-entry"><div class="scan-entry-icon">◇</div><div><h2>${scan ? "Your space, mapped out." : "See your space in 3D."}</h2><p>${scan ? `${esc(scan.name)} · ${count} markers` : "Import a room scan or capture depth on a compatible phone. Pin items and containers right where they belong."}</p></div><button class="secondary" data-room-scan>${scan ? "Open 3D scan" : "Add 3D scan"}</button></section>`;
-}
 let scanOpening = false;
-async function showRoomScan() {
+async function showRoomScan(id) {
   if (scanOpening) return;
   scanOpening = true;
-  const id = current;
+  const page = current;
   const houseId = activeHouseId, owner = account.authEpoch, version = inventoryEpoch;
   try {
     const { openScanViewer } = await import("./scan-viewer.js");
-    if (current !== id || activeHouseId !== houseId || account.authEpoch !== owner || inventoryEpoch !== version) return;
+    if (current !== page || activeHouseId !== houseId || account.authEpoch !== owner || inventoryEpoch !== version) return;
+    // Whoever opened a form while this was loading has moved on.
+    if (root.querySelector("#editor").open) return;
     await openScanViewer(id, {
       getState: () => state,
       getIndex: () => index,
@@ -1022,7 +1195,7 @@ async function showRoomScan() {
       navigate,
       toast,
       esc,
-      onClose: render,
+      onClose: renderSaved,
     });
   } catch (error) {
     toast(error.message || "Could not open the 3D viewer.", true);
@@ -1030,22 +1203,70 @@ async function showRoomScan() {
     scanOpening = false;
   }
 }
-async function dropInventory(kind, id, destination) {
+// Redraws the page after a save that ran in the background. A form that was opened
+// in the meantime stays, and so does the place in the search field.
+function renderSaved() {
+  const editor = root.querySelector("#editor");
+  if (editor.open) {
+    // The form may have redrawn the page itself, or opened another one in its place.
+    editor.addEventListener("close", () => { if (editor.isConnected) renderSaved(); }, { once: true });
+    return;
+  }
+  const typed = document.activeElement?.id === "search" ? document.activeElement : null;
+  const { selectionStart, selectionEnd } = typed || {};
+  render();
+  if (!typed) return;
+  const search = root.querySelector("#search");
+  search?.focus({ preventScroll: true });
+  search?.setSelectionRange(selectionStart, selectionEnd);
+}
+// Whether the house on screen is still the one from when this was called.
+function sameInventory() {
+  const houseId = activeHouseId, owner = account.authEpoch, version = replacements;
+  return () => houseId === activeHouseId && owner === account.authEpoch && version === replacements;
+}
+function inTurn(work) {
+  const isSame = sameInventory(), turn = Promise.race([savesUnderway.then(() => isSame() && work(isSame)), replaced]);
+  savesUnderway = turn.catch(() => {});
+  return turn;
+}
+// Saves a new order or size and redraws the home page, menus included.
+const saveBoard = (change, describe) => inTurn(async (isSame) => {
+  let message;
+  try {
+    const next = change();
+    message = describe();
+    if (!await save(next, { background: true })) return false;
+  } catch (error) {
+    if (error.name !== "AbortError") toast(error.message || "Could not save the new layout.", true);
+    return false;
+  }
+  // The save can end after someone signed out, and must not show up there.
+  if (!isSame()) return false;
+  renderSaved();
+  // Announced once the new page is in place, or screen readers miss it.
+  setTimeout(() => {
+    const status = root.querySelector("[data-board-status]");
+    if (status && isSame()) status.textContent = message;
+  }, 100);
+  return true;
+});
+const dropInventory = (kind, id, destination) => inTurn(async (isSame) => {
   const record = kind === "container" ? index.byId.get(id) : state.items.find((i) => i.id === id);
   if (!record) return;
   try {
     const next = kind === "container"
       ? transferContainer(state, id, destination)
       : transferItem(state, id, destination);
-    if (next === state || !await save(next)) return;
-    render();
+    if (next === state || !await save(next, { background: true }) || !isSame()) return;
+    renderSaved();
     toast(`Moved ${record.name} to ${index.path(destination)}.`);
     return true;
   } catch (error) {
     if (error.name === "AbortError") return;
     toast(error.message || "Could not move this item or container.", true);
   }
-}
+});
 function moveContainer(id) {
   const container = index.byId.get(id);
   if (!container || container.parentId === null) return;
@@ -1061,7 +1282,7 @@ function moveContainer(id) {
       try {
         const next = transferContainer(state, id, destination);
         if (!await save(next))
-          throw Error("Could not save this move. Your container has not moved. Please try again.");
+          throw Error(`Could not save this move. Your container has not moved. ${saveFailure}`);
         if (!ownsEditor()) return;
         d.close();
         render();
@@ -1084,29 +1305,18 @@ function moveContainer(id) {
     dialog.querySelector("[data-move-error]").hidden = true;
   };
 }
-function moveItem(id) {
-  const item = state.items.find((i) => i.id === id);
-  if (!item) return;
-  modal(
-    `Move ${esc(item.name)}`,
-    "Choose any room or container. Existing scan markers for this item will be cleared so you can place it at its new location.",
-    `<label>Destination<select name="destination">${state.locations.map((l) => `<option value="${esc(l.id)}" ${l.id === item.locationId ? "selected" : ""}>${esc(index.path(l.id))}</option>`).join("")}</select></label>`,
-    async (data, d, ownsEditor) => {
-      const destination = data.get("destination");
-      if (await save(transferItem(state, id, destination))) {
-        if (!ownsEditor()) return;
-        d.close();
-        render();
-        toast(`Moved to ${index.path(destination)}.`);
-      }
-    },
-    "Move item",
-  );
-}
-function route() {
+function route(event) {
+  // The page being left is still on screen here, so its state can be kept.
+  if (event) {
+    rememberPage();
+    startPage = null;
+  }
   itemPage = 0;
   query = "";
   highlight = null;
+  tileFilter = "all";
+  containerRoom = null;
+  matchLimits.clear();
   const entry = history.state;
   let unresolvedLegacyRoom = null;
   const foreignHistory = entry?.houseId && entry.scope !== getAssetScope();
@@ -1136,6 +1346,12 @@ function route() {
       }
     }
   }
+  pageKey = entry?.key || newPageKey();
+  const page = visited.get(pageKey);
+  if (page && !foreignHistory && entry.houseId === activeHouseId) {
+    ({ query, tileFilter, containerRoom, itemPage } = page);
+    for (const [id, limit] of page.limits) matchLimits.set(id, limit);
+  }
   const nextEntry = historyEntry();
   if (unresolvedLegacyRoom) nextEntry.pendingRoom = unresolvedLegacyRoom;
   history.replaceState(nextEntry, "", unresolvedLegacyRoom ? `#room/${encodeURIComponent(unresolvedLegacyRoom)}`
@@ -1146,20 +1362,29 @@ function route() {
 window.addEventListener("hashchange", route);
 window.addEventListener("popstate", route);
 document.addEventListener("keydown", (e) => {
-  if (
-    e.key === "/" &&
-    !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName) &&
-    !document.querySelector("dialog[open]")
-  ) {
+  if (document.querySelector("dialog[open]")) return;
+  if (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) {
     e.preventDefault();
-    document.querySelector("#search").focus();
+    focusSearch();
   }
-  if (e.key === "Escape")
-    document.querySelector("#search-results").hidden = true;
+  if (e.key === "Escape") {
+    closePop(true);
+    hideSearchResults();
+  }
 });
+function hideSearchResults() {
+  const panel = document.querySelector("#search-results");
+  if (panel) panel.hidden = true;
+}
 document.addEventListener("click", (e) => {
-  if (!e.target.closest(".search-wrap"))
-    document.querySelector("#search-results").hidden = true;
+  if (!e.target.closest(".search-wrap")) hideSearchResults();
+  // The path is fixed at click time, so it still holds after a tree re-renders.
+  if (openPop && !e.composedPath().includes(openPop.toggle.closest(".pop-anchor"))) closePop();
+});
+// Tabbing out of a menu closes it, so focus never sits behind it.
+root.addEventListener("focusin", (e) => {
+  if (openPop && !openPop.toggle.closest(".pop-anchor").contains(e.target)) closePop();
+  if (!e.target.closest(".search-wrap")) hideSearchResults();
 });
 window.addEventListener("storage", (e) => {
   if (e.storageArea && e.storageArea !== localStorage) return;
@@ -1174,6 +1399,22 @@ window.addEventListener("storage", (e) => {
       true,
     );
   }
+});
+// Lists have no rooms to drop on, so dragging over Spaces opens the tree of them.
+root.addEventListener("dragenter", (event) => {
+  const toggle = event.target.closest?.('[data-pop-toggle="spaces"]');
+  if (toggle && openPop?.toggle !== toggle && root.classList.contains("inventory-dragging")) {
+    togglePop(toggle, false);
+    root.dispatchEvent(new Event("drop-targets-added"));
+  }
+});
+board = setupRoomBoard(root, {
+  getRooms: () => index.children.get(null) || [],
+  fitTile: (tile, room, size) => fitTile(index, tile, room, size),
+  onOrder: (ids, id) => saveBoard(() => reorderRooms(state, ids), () => `${index.byId.get(id).name} is now ${ids.indexOf(id) + 1} of ${ids.length}.`),
+  onPlace: (sizes, id) => saveBoard(() => placeRooms(state, sizes), () => `${index.byId.get(id).name} is now in column ${sizes.get(id).x + 1}, row ${sizes.get(id).y + 1}, ${sizes.get(id).w} wide and ${sizes.get(id).h} tall.`),
+  onSize: (id, size) => saveBoard(() => resizeRoom(state, id, size), () => size
+    ? `${index.byId.get(id).name} is now ${size.w} wide and ${size.h} tall.` : `${index.byId.get(id).name} is back to an automatic size.`),
 });
 cancelDrag = setupInventoryDrag(root, { getState: () => state, getIndex: () => index, onMove: dropInventory });
 route();

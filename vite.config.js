@@ -9,8 +9,23 @@ const buildVersion = {
   },
 };
 
+// Moves the stylesheet from the head to below the loading outline in index.html, or
+// browsers would show nothing until it arrives. The app still waits for it.
+const outlineFirst = {
+  name: "outline-first",
+  apply: "build",
+  transformIndexHtml: {
+    order: "post",
+    handler(html) {
+      const [link] = html.match(/<link rel="stylesheet"[^>]*>/) || [];
+      if (!link) throw Error("The built page has no stylesheet to move.");
+      return html.replace(link, "").replace("</body>", () => `${link}</body>`);
+    },
+  },
+};
+
 export default defineConfig({
-  plugins: [buildVersion],
+  plugins: [buildVersion, outlineFirst],
   optimizeDeps: {
     include: [
       "three",

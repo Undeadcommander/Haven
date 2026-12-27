@@ -1,39 +1,21 @@
-.account-button {
-  display: inline-flex;
+/* Routine sync messages live in the storage menu; this strip is for problems. */
+.account-status { display: none; }
+.account-status:is(.error, .stale, .conflict, .deleting, .problem) {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  height: 40px;
-  min-width: 80px;
-  flex-shrink: 0;
-  background: var(--surface-soft);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  padding: 0 16px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-  transition: background 0.15s, border-color 0.15s;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--warning-bg);
+  color: var(--warning-ink);
+  font-size: 13px;
+  line-height: 1.5;
 }
-.account-button:hover {
-  background: var(--hover);
-  border-color: var(--muted-ink);
-}
-.account-button[hidden] { display: none; }
-.account-status {
-  padding: 10px 48px;
-  background: var(--surface-soft);
-  color: var(--muted-ink);
-  font-size: 12px;
-  line-height: 1.6;
-  border-bottom: 1px solid var(--line);
-}
-.account-status.error,
-.account-status.stale,
-.account-status.conflict {
-  background: #fff0d1;
-  color: #76501f;
+@media (max-width: 760px) {
+  .in-room .account-status { margin: 0; border-radius: 0; }
 }
 .account-dialog {
   width: 460px;
@@ -88,41 +70,17 @@
 .conflict-options button {
   margin: 5px 4px 5px 0;
 }
-[data-color-scheme="dark"] .account-status.error,
-[data-color-scheme="dark"] .account-status.stale,
-[data-color-scheme="dark"] .account-status.conflict {
-  background: #46371f;
-  color: #f2d29d;
-}
 [data-color-scheme="dark"] .account-message.error,
 [data-color-scheme="dark"] .account-message.stale,
 [data-color-scheme="dark"] .account-message.conflict {
   color: #f0c68a;
 }
-@media (max-width: 760px) {
-  .account-status {
-    padding: 10px 20px;
-  }
-  .search-wrap > kbd {
-    display: none;
-  }
-}
-.local-status > [data-save-status] {
-  width: auto;
-  height: auto;
-  background: none;
-  border-radius: 0;
-  line-height: 1.6;
-  flex: 1;
-}
-
 .deletion-dialog { color: var(--ink); background: var(--surface); }
-.deletion-dialog h2 { font-size: 24px; margin: 12px 0; }
+.deletion-dialog h2 { font-family: var(--serif); font-size: 28px; font-weight: 400; margin: 8px 0; }
 .deletion-dialog p { font-size: 13px; line-height: 1.7; }
 .deletion-cancel { width: 100%; min-height: 54px; font-size: 17px; font-weight: 650; margin: 18px 0 12px; }
-.deletion-danger { color: #a32d29; }
-[data-color-scheme="dark"] .deletion-danger, [data-color-scheme="dark"] .deletion-error { color: #ffaaa5; }
-.deletion-error { color: #a32d29; }
+.deletion-danger { color: var(--danger); }
+.deletion-error { color: var(--danger); }
 .deletion-error:empty { display: none; }
 .deletion-dialog [data-action] button { width: 100%; min-height: 44px; }
 .deletion-final-action { min-height: 44px; }
@@ -130,6 +88,6 @@
 .deletion-dialog button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .deletion-track { position: relative; height: 56px; border-radius: 28px; background: var(--surface-soft); border: 1px solid var(--line); margin: 20px 0; }
 .deletion-track > span { display: grid; place-items: center; height: 100%; padding-right: 38px; font-size: 12px; pointer-events: none; }
-.deletion-handle { position: absolute; right: 0; top: 0; width: 54px; height: 54px; border-radius: 50%; background: #294d3f; color: white; font-size: 24px; cursor: grab; touch-action: none; user-select: none; }
+.deletion-handle { position: absolute; right: 0; top: 0; width: 54px; height: 54px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 24px; cursor: grab; touch-action: none; user-select: none; }
 .deletion-handle:active { cursor: grabbing; }
 .deletion-dialog button:disabled { cursor: wait; opacity: 0.6; }

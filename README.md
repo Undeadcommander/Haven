@@ -12,7 +12,7 @@ Free · No account needed · Phone and computer
 
 [Get started](#get-started) · [Privacy](#privacy) · [Help](#help)
 
-<img width="880" src="docs/screenshots/search.png" alt="Haven on a computer: searching for passport shows Passport and Birth certificates, both in Office / Desk / Top drawer">
+<img width="880" src="docs/screenshots/search.png" alt="Haven on a computer: searching for passport highlights the Office and lists Passport and Birth certificates, both in Desk / Top drawer">
 
 </div>
 
@@ -28,7 +28,7 @@ That's it. Next time you can't find something, search for it.
 
 ## Find anything in seconds
 
-Search by name, notes or location. Pick a result and Haven opens the exact drawer or box with
+Search by name, notes or location. The rooms that match light up and list what they found. Pick a result and Haven opens the exact drawer or box with
 the item highlighted, along with the full path to it: *Office / Desk / Top drawer*.
 
 <p align="center">
@@ -36,21 +36,23 @@ the item highlighted, along with the full path to it: *Office / Desk / Top drawe
   &nbsp;
   <img width="240" src="docs/screenshots/phone-found.png" alt="The top drawer on a phone, with the passport highlighted above the birth certificates and a spare car key">
   &nbsp;
-  <img width="240" src="docs/screenshots/phone-room.png" alt="A metal shelf in the garage on a phone, with its path, a Move container button, and a red toolbox inside it">
+  <img width="240" src="docs/screenshots/phone-room.png" alt="The garage on a phone, with its containers and the items inside each one">
 </p>
 
 ## Make it yours
 
 - **Pictures:** pick a drawing for each room, container or item, or upload your own photo.
 - **Colors** for rooms, containers and items, so the red toolbox looks red.
-- **Ten themes,** from Light and Dark to OLED black, Rose and Lavender. Choose one at the top of
-  the page.
+- **Four themes:** Daylight and Harbor are light, Evergreen and Graphite are dark. Choose one
+  from the palette button at the top of the page.
+- **Arrange your rooms:** drag a room to any spot, or drag its corner to make it bigger or
+  smaller. On a phone, drag the dotted handle. **Reset layout** lets Haven arrange them again.
 
 ## Things move. Haven keeps up.
 
-- **On a computer,** drag an item or container onto another container, a room, or a room in
-  the sidebar.
-- **On a phone,** use the gear button on any card, or **Move container** inside a container.
+- **On a computer,** drag an item or container onto another container or a room. Drag over
+  **Spaces** to reach anywhere in your home.
+- **On a phone,** use the gear button on any card, or **Move** in the **⋯** menu inside a container.
 - **Moving a container moves everything in it.** The toolbox goes to the shed with all its
   tools still inside.
 - **Import existing item** (under **Add item**) pulls something you already logged into the
@@ -63,12 +65,12 @@ house picker at the top to switch, search your houses, or **Add house**. Each ho
 rooms and search results.
 
 <p align="center">
-  <img width="300" src="docs/screenshots/phone-houses.png" alt="The house picker on a phone, listing My home and Lake cabin, with Rename house and Delete house buttons">
+  <img width="300" src="docs/screenshots/phone-houses.png" alt="The house picker on a phone, listing My home and Lake cabin, with Add house, Rename house and Delete house buttons">
 </p>
 
 ## See it in 3D (experimental)
 
-Open a room or container and choose **Add 3D scan**. Then right-click (or tap **Place marker**
+Open a room or container and choose **3D**. Then right-click (or tap **Place marker**
 on a touch screen) to pin items and containers right where they sit.
 
 - **Import scan:** GLB or OBJ files up to 30 MB, made with another 3D scanning app. One scan

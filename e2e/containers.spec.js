@@ -1,5 +1,6 @@
 import { test, expect } from "./fixture.js";
 import { initialState } from "../src/store.js";
+import { roomAction, pageWidth } from "./helpers.js";
 
 async function seed(page) {
   const state = initialState();
@@ -43,6 +44,7 @@ test("move containers within and across rooms, preserving nested contents and se
     await move.click();
     await destination.selectOption(target);
     await page.locator("#editor").getByRole("button", { name: "Move container", exact: true }).click();
+    await expect(page.locator("#editor")).toBeHidden();
     await expect(page.locator("h1")).toHaveText("Cabinet");
     await expect(page.getByRole("button", { name: "Open Drawer", exact: true })).toBeVisible();
     await expect(page.locator(".item-row")).toContainText("Book");
@@ -62,12 +64,12 @@ test("move containers within and across rooms, preserving nested contents and se
 
   await page.goto("/#room/cabinet");
   await page.setViewportSize({ width: 320, height: 740 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
-  await move.click();
+  expect(await pageWidth(page)).toBe(320);
+  await roomAction(page, "Move container");
   await destination.selectOption("living-room");
   await page.locator("#editor").getByRole("button", { name: "Move container", exact: true }).click();
   await expect(page.locator(".breadcrumb")).toHaveText("My home/Living room/Cabinet");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await pageWidth(page)).toBe(320);
 });
 
 test("failed persistence keeps the container at its old location and allows retry", async ({ page }) => {

@@ -1,6 +1,7 @@
 import { test, expect } from "./fixture.js";
 import { initialState, validState } from "../src/store.js";
 import { addHouse } from "../src/houses.js";
+import { setTheme, pageWidth } from "./helpers.js";
 
 function fixture() {
   const data = addHouse(initialState(), "Lake house", "lake");
@@ -147,7 +148,7 @@ test("container deletion from All containers keeps the current view and can move
   await editor(page).getByRole("combobox", { name: "Destination", exact: true }).selectOption("living-room");
   await editor(page).getByRole("button", { name: "Move contents & delete", exact: true }).click();
   await expect(editor(page)).toBeHidden();
-  await expect(page.locator("h1")).toHaveText("All your containers.");
+  await expect(page.locator("h1")).toHaveText("Containers");
   const data = await inventory(page);
   expect(data.locations.some((location) => location.id === "cabinet")).toBe(false);
   expect(data.locations.find((location) => location.id === "drawer").parentId).toBe("living-room");
@@ -199,7 +200,7 @@ test("last occupied room has no move destination and requires an explicit destru
   expect(after.locations).toEqual([]);
   expect(after.items).toEqual([]);
   expect(validState(after)).toBe(true);
-  await expect(page.getByRole("button", { name: "Add a room", exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add your first room", exact: true })).toBeVisible();
 });
 
 test("empty room deletion is available from its gear and can be cancelled", async ({ page }) => {
@@ -270,11 +271,11 @@ for (const kind of ["item", "everything"]) {
 test("delete dialogs and separate destinations fit mobile in dark mode", async ({ page }) => {
   await seed(page);
   await page.setViewportSize({ width: 320, height: 740 });
-  await page.getByRole("combobox", { name: "Color theme" }).selectOption("dark");
+  await setTheme(page, "Evergreen");
   await gearDelete(page, "Living room", "room");
   await page.screenshot({ path: "test-results/delete-mobile-together.png" });
   await editor(page).getByLabel("How to move contents").selectOption("separate");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await pageWidth(page)).toBe(320);
   expect(await editor(page).evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth)).toBe(true);
   await expect(cancel(page)).toHaveClass("primary");
   await page.screenshot({ path: "test-results/delete-mobile-separate.png" });

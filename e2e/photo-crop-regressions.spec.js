@@ -1,4 +1,5 @@
 import { test, expect } from "./fixture.js";
+import { pageWidth } from "./helpers.js";
 
 const settings = page => page.getByRole("button", { name: "Settings for Living room", exact: true }).click();
 const cropRect = page => page.locator("[data-photo-selection]").evaluate(element =>
@@ -60,7 +61,8 @@ for (const [shape, width, height] of [["square", 800, 800], ["portrait", 800, 16
     expect(dimensions).toEqual([Math.round(width * scale), Math.round(height * scale)]);
     await expect(preview).toHaveCSS("object-fit", "contain");
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Open Living room", exact: true }).locator("img")).toHaveCSS("object-fit", "contain");
+    // Tiles come in any shape, so there the photo fills the frame; the picker above shows it whole.
+    await expect(page.getByRole("button", { name: "Open Living room", exact: true }).locator("img")).toHaveCSS("object-fit", "cover");
 
     for (const reload of [false, true]) {
       if (reload) await page.reload();
@@ -102,7 +104,7 @@ test.describe("wide mobile photos", () => {
     await selection.scrollIntoViewIfNeeded();
     const stage = await page.locator("[data-photo-stage]").boundingBox();
     expect(stage.height).toBeGreaterThanOrEqual(79);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    expect(await pageWidth(page)).toBe(320);
     const dialogBounds = await page.locator("#editor").boundingBox();
     const pickerBounds = await page.locator(".location-image-picker").boundingBox();
     expect(pickerBounds.x).toBeGreaterThanOrEqual(dialogBounds.x);
@@ -139,7 +141,7 @@ test.describe("wide mobile photos", () => {
     expect(await cropRect(page)).toEqual(fittedCrop);
     await page.setViewportSize({ width: 400, height: 740 });
     expect(await cropRect(page)).toEqual(fittedCrop);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(400);
+    expect(await pageWidth(page)).toBe(400);
     await page.locator("[data-photo-editor]").screenshot({ path: "test-results/panorama-crop-mobile.png" });
   });
 });

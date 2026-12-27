@@ -1,3 +1,4 @@
+import { newId } from "./new-id.js";
 import { initializeApp } from "firebase/app";
 import {
   getAuth,
@@ -133,7 +134,7 @@ export async function createFirebaseService(config) {
       wrap(async () => {
         owned(uid);
         const chunks = encodeInventory(inventory),
-          snapshotId = crypto.randomUUID();
+          snapshotId = newId();
         const result = await runTransaction(db, async (tx) => {
           owned(uid);
           const reference = doc(db, "users", uid),

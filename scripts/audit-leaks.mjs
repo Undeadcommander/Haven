@@ -89,6 +89,7 @@ try {
     await page.getByRole('button', { name: 'Add item', exact: true }).first().click();
     await page.locator('#editor').getByRole('button', { name: 'Cancel', exact: true }).click();
     await page.locator('[data-home]').first().click();
+    await page.locator('[data-pop-toggle="backup"]').click();
     await page.getByRole('button', { name: 'Restore a backup', exact: true }).first().click();
     await page.locator('#editor').getByText('Restore this backup?').waitFor();
     await page.locator('#editor').getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -128,7 +129,8 @@ try {
   const detached = await cdp.send('DOM.getDetachedDomNodes');
   result.detached = { count: detached.detachedNodes.length, roots: detached.detachedNodes.reduce((counts, { treeNode }) => { counts[treeNode.nodeName] = (counts[treeNode.nodeName] || 0) + 1; return counts; }, {}) };
   await page.evaluate(() => { const text = File.prototype.text; File.prototype.text = async function() { window.readWaiting = true; await new Promise(resolve => window.releaseRead = resolve); return text.call(this); }; });
-  await page.getByRole('button', { name: 'Restore a backup', exact: true }).first().click();
+  await page.locator('[data-pop-toggle="backup"]').click();
+    await page.getByRole('button', { name: 'Restore a backup', exact: true }).first().click();
   await page.waitForFunction(() => window.readWaiting);
   await choose('Lake house'); await choose('My home');
   await page.evaluate(() => window.releaseRead());

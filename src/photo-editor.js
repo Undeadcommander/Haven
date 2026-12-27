@@ -1,3 +1,5 @@
+import { isTouch } from "./ui.js";
+
 export const MAX_PHOTO_LENGTH = 180_000;
 
 export async function readPhoto(source) {
@@ -68,7 +70,7 @@ export function encodePhoto(image, crop = { x: 0, y: 0, width: image.naturalWidt
 export function photoEditorFields() {
   return `<div class="photo-editor" data-photo-editor hidden>
     <p class="photo-editor-title">Make it fit your space.</p>
-    <p class="modal-description" id="photo-crop-help">Drag the corners or edges to crop. Drag inside the box to move it. Use + or − to zoom, and scroll to see more of the photo. Arrow keys adjust the focused box or handle; hold Shift for larger steps.</p>
+    <p class="modal-description" id="photo-crop-help">Drag the corners or edges to crop. Drag inside the box to move it. Use + or − to zoom, and scroll to see more of the photo.${isTouch() ? "" : " Arrow keys adjust the focused box or handle; hold Shift for larger steps."}</p>
     <div class="photo-crop-tools"><button type="button" class="text-button" data-photo-fit>Fit photo</button><button type="button" class="secondary" data-photo-zoom-out aria-label="Zoom out">−</button><span data-photo-zoom></span><button type="button" class="secondary" data-photo-zoom-in aria-label="Zoom in">+</button></div>
     <div class="photo-crop-viewport" data-photo-viewport role="region" aria-label="Photo crop workspace">
     <div class="photo-crop-stage" data-photo-stage>

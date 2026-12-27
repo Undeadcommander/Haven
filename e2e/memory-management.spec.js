@@ -1,4 +1,5 @@
 import { test, expect } from "./fixture.js";
+import { backupAction } from "./helpers.js";
 
 test("restore decodes scan files in bounded chunks without changing their bytes", async ({ page }) => {
   await page.goto("/");
@@ -67,7 +68,7 @@ test("restore rejects oversized assets before decoding and rejects malformed pad
 test("canceling a restore drops the form that holds its parsed backup", async ({ page }) => {
   await page.goto("/");
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Restore a backup" }).first().click();
+  await backupAction(page, "Restore a backup");
   const { initialState } = await import("../src/store.js");
   await (await chooser).setFiles({ name: "inventory.json", mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(initialState())) });

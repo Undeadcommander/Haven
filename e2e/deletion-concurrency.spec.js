@@ -71,7 +71,7 @@ async function gearDelete(page,name,kind) {
   await page.locator('#editor').getByRole('button',{name:`Delete ${kind}`,exact:true}).click();
 }
 async function addRoom(page,name) {
-  await page.locator('.heading-actions [data-add-root]').click();
+  await page.locator('.dock [data-add-root]').click();
   await page.locator('#editor [name=name]').fill(name);
   await page.locator('#editor [type=submit]').click();
   await expect(page.locator('#editor')).toBeHidden();

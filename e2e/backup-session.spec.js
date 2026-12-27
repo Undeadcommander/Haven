@@ -1,6 +1,7 @@
 import { test, expect } from "./fixture.js";
 import { initialState } from "../src/store.js";
 import { readFileSync } from "node:fs";
+import { backupAction } from "./helpers.js";
 
 async function setup(page) {
   await page.route("**/src/firebase-config.json*", r => r.fulfill({ contentType: "application/javascript", body: 'export default {apiKey:"test",authDomain:"test",projectId:"test",appId:"test"};' }));
@@ -22,7 +23,7 @@ async function setup(page) {
 }
 async function choose(page, backup) {
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Restore a backup" }).first().click();
+  await backupAction(page, "Restore a backup");
   await (await chooser).setFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
 }
 const user = uid => ({ uid, displayName: uid });

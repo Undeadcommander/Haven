@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { withInventoryWriteLock } from "../src/inventory-write-lock.js";
+import { forgetInventoryWrites, withInventoryWriteLock } from "../src/inventory-write-lock.js";
 
 function globals(t, values) {
   for (const [name, value] of Object.entries(values)) {
@@ -210,4 +210,173 @@ for (const surface of ["window", "self"]) {
 test("lock callbacks cannot return asynchronous work", async () => {
   await assert.rejects(withInventoryWriteLock("haven-inventory", () => Promise.resolve()), /must be synchronous/);
   assert.equal(await withInventoryWriteLock("haven-inventory", () => "released"), "released");
+});
+
+// Two tabs' views of storage: the lock and database are shared, while each
+// localStorage is a copy that receives the other tab's writes later.
+function sharedMarkers(entries = {}) {
+  const data = new Map(Object.entries(entries));
+  return { data, open() {
+    const request = {};
+    queueMicrotask(() => {
+      request.result = { close() {}, createObjectStore() {}, transaction() {
+        const transaction = { objectStore: () => ({
+          get: (key) => finish({ result: data.get(key) }),
+          put: (value, key) => { data.set(key, value); return finish({ result: key }); },
+          delete: (key) => { data.delete(key); return finish({}); },
+        }) };
+        let ended = false;
+        const finish = (operation) => {
+          queueMicrotask(() => {
+            operation.onsuccess?.();
+            queueMicrotask(() => { if (!ended) { ended = true; transaction.oncomplete?.(); } });
+          });
+          return operation;
+        };
+        transaction.abort = () => { ended = true; queueMicrotask(() => transaction.onabort?.()); };
+        return transaction;
+      } };
+      request.onsuccess();
+    });
+    return request;
+  } };
+}
+function storage(entries = {}) {
+  const data = new Map(Object.entries(entries));
+  return { data, getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => { data.set(key, value); }, removeItem: (key) => { data.delete(key); } };
+}
+const webLocks = { locks: { request: async (name, options, callback) => callback() } };
+const stamp = "haven-write-stamp:haven-inventory";
+
+for (const [backend, navigator] of [["Web Locks", webLocks], ["IndexedDB", {}]]) {
+  test(`${backend}: a tab waits for the previous holder's write to reach its localStorage`, async (t) => {
+    const localStorage = storage({ "haven-inventory": "old", [stamp]: "1" });
+    globals(t, { window: {}, navigator, localStorage, indexedDB: sharedMarkers({ "haven-inventory": "2" }) });
+    setTimeout(() => { localStorage.data.set("haven-inventory", "new"); localStorage.data.set(stamp, "2"); }, 60);
+    let seen;
+    await assert.rejects(withInventoryWriteLock("haven-inventory", () => {
+      seen = localStorage.getItem("haven-inventory");
+      if (seen !== "old") throw Error("changed in another tab");
+      localStorage.setItem("haven-inventory", "lost update");
+    }), /changed in another tab/);
+    assert.equal(seen, "new");
+    assert.equal(localStorage.getItem("haven-inventory"), "new");
+  });
+
+  test(`${backend}: a save is refused while another tab's newer write has not arrived`, async (t) => {
+    const newer = `${Date.now()}-2`, localStorage = storage({ "haven-inventory": "old", [stamp]: "1" });
+    const indexedDB = sharedMarkers({ "haven-inventory": newer });
+    globals(t, { window: {}, navigator, localStorage, indexedDB });
+    for (let attempt = 0; attempt < 2; attempt++)
+      await assert.rejects(withInventoryWriteLock("haven-inventory", () => localStorage.setItem("haven-inventory", "lost update")),
+        /Reload this tab/);
+    assert.equal(localStorage.getItem("haven-inventory"), "old");
+    assert.equal(indexedDB.data.get("haven-inventory"), newer);
+  });
+
+  test(`${backend}: a tab whose own later write lost its marker keeps saving`, async (t) => {
+    const now = Date.now(), localStorage = storage({ "haven-inventory": "old", [stamp]: `${now}-3` });
+    globals(t, { window: {}, navigator, localStorage, indexedDB: sharedMarkers({ "haven-inventory": `${now - 1}-2` }) });
+    await withInventoryWriteLock("haven-inventory", () => localStorage.setItem("haven-inventory", "new"));
+    assert.equal(localStorage.getItem("haven-inventory"), "new");
+  });
+
+  test(`${backend}: a write stamps both stores, and a read stamps neither`, async (t) => {
+    const localStorage = storage({ "haven-inventory": "old" }), indexedDB = sharedMarkers();
+    globals(t, { window: {}, navigator, localStorage, indexedDB });
+    assert.equal(await withInventoryWriteLock("haven-inventory", () => localStorage.getItem("haven-inventory")), "old");
+    assert.equal(indexedDB.data.size, 0);
+    await withInventoryWriteLock("haven-inventory", () => localStorage.setItem("haven-inventory", "new"));
+    assert.ok(localStorage.getItem(stamp));
+    assert.equal(indexedDB.data.get("haven-inventory"), localStorage.getItem(stamp));
+    await forgetInventoryWrites("haven-inventory");
+    assert.equal(localStorage.getItem(stamp), null);
+    assert.equal(indexedDB.data.size, 0);
+  });
+
+  test(`${backend}: a marker that nothing can match delays one save, not every save`, async (t) => {
+    const localStorage = storage({ "haven-inventory": "old" }), indexedDB = sharedMarkers({ "haven-inventory": "lost" });
+    globals(t, { window: {}, navigator, localStorage, indexedDB });
+    let started = Date.now();
+    await withInventoryWriteLock("haven-inventory", () => {});
+    assert.ok(Date.now() - started >= 1900);
+    started = Date.now();
+    await withInventoryWriteLock("haven-inventory", () => localStorage.setItem("haven-inventory", "new"));
+    assert.ok(Date.now() - started < 500);
+    assert.equal(indexedDB.data.get("haven-inventory"), localStorage.getItem(stamp));
+  });
+}
+
+test("Web Locks: a database that does not answer refuses one save, then no longer blocks saving", async (t) => {
+  const localStorage = storage({ "haven-inventory": "old" });
+  globals(t, { window: {}, navigator: webLocks, localStorage, indexedDB: { open: () => ({}) } });
+  const save = () => withInventoryWriteLock("haven-inventory", () => localStorage.setItem("haven-inventory", "new"));
+  await assert.rejects(save(), /try again/);
+  assert.equal(localStorage.getItem("haven-inventory"), "old");
+  await save();
+  assert.equal(localStorage.getItem("haven-inventory"), "new");
+  // A working database restores the check.
+  globalThis.indexedDB = sharedMarkers();
+  await save();
+  globalThis.indexedDB = { open: () => ({}) };
+  await assert.rejects(save(), /try again/);
+});
+
+test("IndexedDB: a write that fails afterwards still saves its marker", async (t) => {
+  const localStorage = storage({ "haven-inventory": "old", [stamp]: "1" }), indexedDB = sharedMarkers({ "haven-inventory": "1" });
+  globals(t, { window: {}, navigator: {}, localStorage, indexedDB });
+  await assert.rejects(withInventoryWriteLock("haven-inventory", () => {
+    localStorage.setItem("haven-inventory", "newer");
+    throw Error("After write");
+  }), /After write/);
+  await assert.rejects(withInventoryWriteLock("haven-inventory", () => {
+    localStorage.setItem("haven-inventory", "newest");
+    throw null;
+  }), (error) => error === null);
+  assert.notEqual(localStorage.getItem(stamp), "1");
+  assert.equal(indexedDB.data.get("haven-inventory"), localStorage.getItem(stamp));
+});
+
+test("Web Locks still save when the marker database is unavailable, and a failed write is still stamped", async (t) => {
+  const localStorage = storage({ "haven-inventory": "old" });
+  globals(t, { window: {}, navigator: webLocks, localStorage, indexedDB: indexedDBModel({ openError: Error("Blocked") }) });
+  await withInventoryWriteLock("haven-inventory", () => localStorage.setItem("haven-inventory", "new"));
+  assert.equal(localStorage.getItem("haven-inventory"), "new");
+  const indexedDB = sharedMarkers();
+  globalThis.indexedDB = indexedDB;
+  localStorage.data.delete(stamp);
+  await assert.rejects(withInventoryWriteLock("haven-inventory", () => {
+    localStorage.setItem("haven-inventory", "newer");
+    throw Error("After write");
+  }), /After write/);
+  assert.equal(indexedDB.data.get("haven-inventory"), localStorage.getItem(stamp));
+});
+
+for (const slow of ["opening", "saving"]) test(`Web Locks: a marker given up on while ${slow} never replaces a newer one`, async (t) => {
+  const localStorage = storage({ "haven-inventory": "old" }), indexedDB = sharedMarkers();
+  let opened = 0, writes = 0, aborted = false, late;
+  const lateDone = new Promise((resolve) => { late = resolve; });
+  // Reads answer at once; the first write is stuck until the lock has moved on.
+  const stuck = { open() {
+    const request = {};
+    queueMicrotask(() => {
+      const transaction = { objectStore: () => ({
+        get: () => { const read = {}; queueMicrotask(() => transaction.oncomplete()); return read; },
+        put: (value, key) => { writes++; lateDone.then(() => { if (!aborted) indexedDB.data.set(key, value); }); return {}; },
+      }), abort() { aborted = true; } };
+      request.result = { close() {}, transaction: () => transaction };
+      if (slow === "opening" && opened++ > 0) lateDone.then(() => request.onsuccess());
+      else request.onsuccess();
+    });
+    return request;
+  } };
+  globals(t, { window: {}, navigator: webLocks, localStorage, indexedDB: stuck });
+  await withInventoryWriteLock("haven-inventory", () => localStorage.setItem("haven-inventory", "new"));
+  assert.equal(localStorage.getItem("haven-inventory"), "new");
+  indexedDB.data.set("haven-inventory", "another tab's newer marker");
+  late();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(indexedDB.data.get("haven-inventory"), "another tab's newer marker");
+  assert.equal(writes, slow === "saving" ? 1 : 0);
 });

@@ -1,5 +1,6 @@
 import { test, expect } from "./fixture.js";
 import { initialState } from "../src/store.js";
+import { openAllItems, pageWidth } from "./helpers.js";
 
 async function seed(page) {
   const inventory = initialState();
@@ -29,8 +30,10 @@ async function seed(page) {
   await page.goto("/#room/living-room");
 }
 const inventory = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("haven-inventory")));
-const card = (page, id) => page.locator(`.room-card[data-drop-location="${id}"]`);
-const room = (page, id) => page.locator(`.room-nav [data-drop-location="${id}"]`);
+const card = (page, id) => page.locator(`.board > .column[data-drop-location="${id}"]`);
+// Drag by the header: the body holds nested containers that drag on their own.
+const head = (page, id) => card(page, id).locator(".column-head");
+const room = (page, id) => page.locator(`.room-switcher [data-drop-location="${id}"]`);
 
 test("gear edits container details and destination without entering it, and item color persists", async ({ page }) => {
   await seed(page);
@@ -44,8 +47,8 @@ test("gear edits container details and destination without entering it, and item
   await page.getByRole("radio", { name: "rose" }).check();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(card(page, "cabinet")).toContainText("Media cabinet");
-  await expect(card(page, "cabinet")).toContainText("Games and movies");
   await expect(card(page, "cabinet")).toHaveClass(/rose/);
+  await expect(card(page, "cabinet")).toContainText("Games and movies");
   expect((await inventory(page)).markers).toHaveLength(4);
   await page.getByRole("button", { name: "Settings for Media cabinet", exact: true }).click();
   await page.getByLabel("Destination").selectOption("closet");
@@ -60,7 +63,7 @@ test("gear edits container details and destination without entering it, and item
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator("#editor")).toBeHidden();
   await page.reload();
-  await page.getByRole("button", { name: /All items/ }).click();
+  await openAllItems(page);
   await expect(page.locator("#item-keys")).toHaveClass(/blue/);
   await expect(page.locator("#item-keys")).toContainText("In the blue pouch");
   await expect(page.locator("#item-keys")).toContainText("Office / Closet / Media cabinet");
@@ -70,29 +73,38 @@ test("gear edits container details and destination without entering it, and item
   expect(data.markers.map((m) => m.id)).toEqual(["internal-book"]);
 });
 
-test("native dragging moves containers and items to cards and sidebar rooms", async ({ page }) => {
+test("native dragging moves containers and items to columns, rooms, and the Spaces tree", async ({ page }) => {
   await seed(page);
-  await card(page, "cabinet").dragTo(card(page, "shelf"));
+  await head(page, "cabinet").dragTo(head(page, "shelf"));
   await expect(card(page, "cabinet")).toHaveCount(0);
   await expect(page.locator("h1")).toHaveText("Living room");
   expect((await inventory(page)).locations.find((l) => l.id === "cabinet").parentId).toBe("shelf");
-  await page.locator("#item-keys").dragTo(card(page, "shelf"));
-  await expect(page.locator("#item-keys")).toHaveCount(0);
+  await page.locator("#item-keys").dragTo(head(page, "shelf"));
+  await expect(card(page, "shelf").locator("#item-keys")).toBeVisible();
   await page.getByRole("button", { name: "Open Shelf", exact: true }).click();
-  await card(page, "cabinet").dragTo(room(page, "office"));
+  await head(page, "cabinet").dragTo(room(page, "office"));
   await expect(card(page, "cabinet")).toHaveCount(0);
   await page.locator("#item-keys").dragTo(room(page, "office"));
   await expect(page.locator("#item-keys")).toHaveCount(0);
   expect((await inventory(page)).markers.map((m) => m.id)).toEqual(["internal-book"]);
   await room(page, "office").click();
   await expect(card(page, "cabinet")).toBeVisible();
-  await card(page, "cabinet").dragTo(card(page, "closet"));
+  await head(page, "cabinet").dragTo(head(page, "closet"));
   await page.reload();
   await page.getByRole("searchbox").fill("Book");
   await expect(page.locator(".search-result")).toContainText("Office / Closet / Cabinet / Drawer");
   await page.getByRole("searchbox").fill("");
-  await page.getByRole("button", { name: /All items/ }).click();
-  await page.locator("#item-keys").dragTo(room(page, "living-room"));
+  await openAllItems(page);
+  await page.locator("#item-keys h3").hover();
+  await page.mouse.down();
+  await page.getByRole("button", { name: "Spaces", exact: true }).hover();
+  await page.getByRole("button", { name: "Spaces", exact: true }).hover();
+  const target = page.locator('[data-pop="spaces"] [data-drop-location="living-room"]');
+  await expect(target).toHaveClass(/drop-ready/);
+  await target.hover();
+  await target.hover();
+  await page.mouse.up();
+  await expect(page.getByRole("status")).toContainText("Moved Keys to Living room");
   expect((await inventory(page)).items.find((i) => i.id === "keys").locationId).toBe("living-room");
 });
 
@@ -130,7 +142,7 @@ test("failed drag saves leave the source in place, and mobile gear settings fit"
       return original.call(this, key, value);
     };
   });
-  await card(page, "cabinet").dragTo(room(page, "office"));
+  await head(page, "cabinet").dragTo(room(page, "office"));
   await expect(card(page, "cabinet")).toBeVisible();
   expect((await inventory(page)).locations.find((l) => l.id === "cabinet").parentId).toBe("living-room");
   await expect(page.getByRole("status")).toContainText("Storage full");
@@ -138,9 +150,9 @@ test("failed drag saves leave the source in place, and mobile gear settings fit"
   await page.setViewportSize({ width: 320, height: 740 });
   await page.getByRole("button", { name: "Settings for Cabinet", exact: true }).click();
   await expect(page.getByLabel("Destination")).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await pageWidth(page)).toBe(320);
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByRole("button", { name: "Settings for Keys", exact: true }).click();
   await expect(page.getByRole("radio", { name: "blue" })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await pageWidth(page)).toBe(320);
 });

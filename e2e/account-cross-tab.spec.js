@@ -1,6 +1,7 @@
 import { test as base, expect } from "@playwright/test";
 import { initialState } from "../src/store.js";
 import { withHouses } from "../src/houses.js";
+import { addContainer, startAddHouse } from "./helpers.js";
 
 const uid = "cross-tab-user";
 const cacheKey = "haven-account:" + uid;
@@ -253,7 +254,7 @@ async function flush(page) {
 }
 
 async function createHouse(page, name) {
-  await page.locator("[data-house-add]").click();
+  await startAddHouse(page);
   await page.getByRole("textbox", { name: "House name" }).fill(name);
   await page.locator("#editor").getByRole("button", { name: "Add house", exact: true }).click();
   await expect(page.locator("#editor")).toBeHidden();
@@ -261,7 +262,8 @@ async function createHouse(page, name) {
 }
 
 async function saveLocation(page, name, room = true) {
-  await page.locator(room ? ".heading-actions [data-add-root]" : "[data-add-location]").click();
+  if (room) await page.locator(".dock [data-add-root]").click();
+  else await addContainer(page);
   await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
   await page.locator("#editor").getByRole("button", { name: "Save", exact: true }).click();
 }
@@ -287,6 +289,8 @@ for (const width of [1440, 390]) {
 
     test("delayed sibling download preserves new house and room, subsequent saves and reload", async ({ createTabs }) => {
       const { first, second, remote } = await createTabs();
+      // The browser slows a tab in the background, and most steps are in this one.
+      await first.bringToFront();
       const gate = remote.hold(second, "read");
       const metadata = remote.equivalentRevision();
       const delayed = remote.deliver(second, metadata);
@@ -300,7 +304,8 @@ for (const width of [1440, 390]) {
       expect(pending.cache.dirty).toBe(true);
       expect(pending.cache.inventory.houses.map((house) => house.name)).toContain("Newly saved house");
       expect(pending.cache.inventory.locations.map((location) => location.name)).toContain("Newly saved room");
-      await expect.poll(async () => (await snapshot(second)).ready).toBe(false);
+      // On a busy computer the change reaches the background tab late.
+      await expect.poll(async () => (await snapshot(second)).ready, { timeout: 20_000 }).toBe(false);
       gate.release();
       await delayed;
       expect((await snapshot(first)).raw).toBe(pending.raw);
@@ -321,6 +326,10 @@ for (const width of [1440, 390]) {
       await expect(first.locator("[data-account-status]")).toContainText("Account is up to date");
       expect((await snapshot(first)).cache.inventory).toEqual(remote.inventory);
       await expect(first.locator("[data-house-name]")).toHaveText("Newly saved house");
+      // The reload stays in the container; the way there from the home page works too.
+      await expect(first.locator("h1")).toHaveText("Container without reload");
+      await expect(first.locator(".item-row").filter({ hasText: "Item without reload" })).toBeVisible();
+      await first.evaluate(() => { location.hash = ""; });
       await first.getByRole("button", { name: "Open Newly saved room", exact: true }).click();
       await first.getByRole("button", { name: "Open Container without reload", exact: true }).click();
       await expect(first.locator(".item-row").filter({ hasText: "Item without reload" })).toBeVisible();

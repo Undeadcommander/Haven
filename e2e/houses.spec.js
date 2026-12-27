@@ -2,6 +2,7 @@ import { test, expect } from "./fixture.js";
 import { readFileSync } from "node:fs";
 import { initialState } from "../src/store.js";
 import { addHouse } from "../src/houses.js";
+import { backupAction, startAddHouse, pageWidth } from "./helpers.js";
 
 async function seed(page, inventory) {
   await page.addInitScript((value) => {
@@ -18,7 +19,7 @@ async function chooseHouse(page, name) {
 }
 
 async function createHouse(page, name) {
-  await page.locator("[data-house-add]").click();
+  await startAddHouse(page);
   await page.getByRole("textbox", { name: "House name" }).fill(name);
   await page.locator("#editor").getByRole("button", { name: "Add house", exact: true }).click();
   await expect(page.locator("#editor")).not.toBeVisible();
@@ -113,8 +114,7 @@ test("legacy inventory stays intact while users create and switch isolated house
 
   await createHouse(page, "Lake house");
   await expect(page.locator(".room-card")).toHaveCount(0);
-  await page.getByRole("searchbox", { name: "Search items and rooms" }).fill("Home keys");
-  await expect(page.locator(".no-results")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add your first room", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add room", exact: true }).first().click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Cabin");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -125,7 +125,7 @@ test("legacy inventory stays intact while users create and switch isolated house
   await page.getByRole("button", { name: "Save", exact: true }).click();
 
   await chooseHouse(page, "My home");
-  await expect(page.locator("h1")).toHaveText("Home, organized.");
+  await expect(page.locator("h1")).toHaveText("My home");
   await expect(page.locator(".room-card")).toHaveCount(3);
   await page.getByRole("searchbox", { name: "Search items and rooms" }).fill("Lake paddle");
   await expect(page.locator(".no-results")).toBeVisible();
@@ -152,18 +152,25 @@ test("large house collections are searchable, keyboard accessible, and fit narro
   const original = await page.evaluate(() => localStorage.getItem("haven-inventory"));
   for (const width of [1920, 1440, 1181, 1180, 1024, 820, 768, 760, 540, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    expect(await pageWidth(page)).toBe(width);
     const header = await page.locator("header").boundingBox();
-    const search = await page.locator(".search-wrap").boundingBox();
     const switcher = await page.locator("[data-house-switcher]").boundingBox();
     const account = await page.locator(".header-right").boundingBox();
-    expect(Math.abs(search.x + search.width / 2 - (header.x + header.width / 2))).toBeLessThanOrEqual(1);
-    if (width > 1180) {
-      expect(switcher.x + switcher.width).toBeLessThanOrEqual(search.x);
-      expect(search.x + search.width).toBeLessThanOrEqual(account.x);
-    } else {
-      expect(search.y + search.height).toBeLessThanOrEqual(switcher.y);
-      expect(search.y + search.height).toBeLessThanOrEqual(account.y);
+    expect(switcher.x).toBeGreaterThanOrEqual(header.x);
+    expect(switcher.x + switcher.width).toBeLessThanOrEqual(account.x);
+    expect(account.x + account.width).toBeLessThanOrEqual(width);
+    // An open room keeps search in this strip, except on phones.
+    if (width > 760) {
+      await page.evaluate(() => { location.hash = "#room/living-room"; });
+      await expect(page.locator("h1")).toHaveText("Living room");
+      const search = await page.locator(".ribbon .search-wrap").boundingBox();
+      const roomSwitcher = await page.locator("[data-house-switcher]").boundingBox();
+      const roomAccount = await page.locator(".header-right").boundingBox();
+      expect(search.width).toBeGreaterThan(120);
+      expect(roomSwitcher.x + roomSwitcher.width).toBeLessThanOrEqual(search.x);
+      expect(search.x + search.width).toBeLessThanOrEqual(roomAccount.x);
+      await page.evaluate(() => { location.hash = ""; });
+      await expect(page.locator(".dock")).toBeVisible();
     }
     await page.locator("[data-house-toggle]").click();
     await page.getByRole("searchbox", { name: "Search houses" }).fill("House 099");
@@ -183,18 +190,18 @@ test("large house collections are searchable, keyboard accessible, and fit narro
   expect(await page.evaluate(() => localStorage.getItem("haven-inventory"))).toBe(original);
   await chooseHouse(page, longName);
   await expect(page.locator("[data-house-switcher] script, [data-house-switcher] mountain")).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await pageWidth(page)).toBe(320);
   await page.locator("[data-house-toggle]").click();
   await page.getByRole("searchbox", { name: "Search houses" }).fill("missing house");
   await expect(page.locator("[data-house-status]")).toContainText("No matching houses");
   await expect(page.locator("[data-house-add]")).toBeVisible();
-  await page.locator("h1").click();
+  await page.mouse.click(4, 700);
   await expect(page.locator("[data-house-panel]")).toBeHidden();
 });
 
 test("house names and failed storage writes never create phantom houses", async ({ page }) => {
   await page.goto("/");
-  await page.locator("[data-house-add]").click();
+  await startAddHouse(page);
   const dialog = page.locator("#editor");
   await page.getByRole("textbox", { name: "House name" }).fill(" my HOME ");
   await dialog.getByRole("button", { name: "Add house", exact: true }).click();
@@ -243,7 +250,7 @@ test("backups and scan cleanup include inactive houses and restoring replaces al
     return [!!await getAsset("home-file", null), !!await getAsset("lake-file", null)];
   })).toEqual([true, true]);
   const downloadEvent = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export a backup", exact: true }).first().click();
+  await backupAction(page, "Export a backup");
   const download = await downloadEvent;
   const backup = JSON.parse(readFileSync(await download.path(), "utf8"));
   expect(backup.inventory.houses).toHaveLength(2);
@@ -251,7 +258,7 @@ test("backups and scan cleanup include inactive houses and restoring replaces al
   expect(backup.assets.map((asset) => asset.id).sort()).toEqual(["home-file", "lake-file"]);
   await createHouse(page, "Temporary house");
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Restore a backup", exact: true }).first().click();
+  await backupAction(page, "Restore a backup");
   await (await chooser).setFiles({ name: "houses.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
   await expect(page.locator(".modal-description")).toContainText("Replace all your houses");
   await page.getByRole("button", { name: "Restore", exact: true }).click();
@@ -274,7 +281,7 @@ test("switching houses during backup file reading invalidates the restore even a
     };
   });
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Restore a backup", exact: true }).first().click();
+  await backupAction(page, "Restore a backup");
   await (await chooser).setFiles({ name: "legacy.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(initialState())) });
   await page.waitForFunction(() => window.backupReadWaiting);
   await chooseHouse(page, "Lake house");

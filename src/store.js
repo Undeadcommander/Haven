@@ -107,9 +107,14 @@ export function createIndex(state) {
     if (!missing.length && !ancestor) paths.set(id, value);
     return value;
   }
+  const rootOf = new Map();
+  for (const l of order) rootOf.set(l.id, l.parentId === null ? l.id : rootOf.get(l.parentId));
+  // Entries stay in the same order as state.items. ownLength marks where the
+  // item's own words end and its location path begins.
   const search = state.items.map((i) => ({
     id: i.id, name: i.name, locationId: i.locationId,
     path: path(i.locationId),
+    ownLength: `${i.name} ${i.notes}`.toLowerCase().length,
     text: `${i.name} ${i.notes} ${path(i.locationId)}`.toLowerCase(),
   }));
   const locationSearch = state.locations.map((l) => ({
@@ -138,7 +143,7 @@ export function createIndex(state) {
   const sortedLocations = () => destinations ||= state.locations
     .map((l) => ({ id: l.id, path: path(l.id) }))
     .sort((a, b) => a.path.localeCompare(b.path));
-  return { byId, children, items, itemById, path, search, locationSearch, summaries,
+  return { byId, children, order, items, itemById, path, rootOf, search, locationSearch, summaries,
     contains, scanByLocation, markersByScan, sortedLocations };
 }
 
@@ -162,6 +167,91 @@ export function searchInventory(index, query, limit = 30) {
     });
   }
   return { total, results };
+}
+const searchTerms = (query) => query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+
+// Groups matches by room for the home screen. Things that match by their own
+// words come first, then containers, then things that only match by location.
+// limitFor(roomId) says how many matches to list; the totals always count all.
+export function searchRooms(index, query, limitFor = () => 4) {
+  const terms = searchTerms(query), rooms = new Map();
+  if (!terms.length) return rooms;
+  const matches = (text) => terms.every((term) => text.includes(term));
+  const room = (id) => {
+    if (!rooms.has(id)) rooms.set(id, { total: 0, limit: limitFor(id), own: [], spaces: [], nearby: [] });
+    return rooms.get(id);
+  };
+  const add = (entry, list, hit) => {
+    entry.total++;
+    if (list.length < entry.limit) list.push(hit);
+  };
+  const roomNames = new Map((index.children.get(null) || []).map((l) => [l.id, matches(l.name.toLowerCase())]));
+  for (const item of index.search) {
+    if (!matches(item.text)) continue;
+    const id = index.rootOf.get(item.locationId), known = rooms.get(id);
+    // Once a room's list is full, further matches only need counting.
+    if (known && known.own.length === known.limit && !roomNames.get(id)) {
+      known.total++;
+      continue;
+    }
+    const own = matches(item.text.slice(0, item.ownLength));
+    // Searching for a room by name should not list everything inside it.
+    if (!own && roomNames.get(id)) continue;
+    const entry = room(id);
+    add(entry, own ? entry.own : entry.nearby, { type: "box", id: item.locationId, item: item.id, name: item.name, path: item.path });
+  }
+  for (const location of index.locationSearch) {
+    if (!matches(location.text)) continue;
+    const id = index.rootOf.get(location.id), entry = room(id);
+    if (id !== location.id)
+      add(entry, entry.spaces, { type: "folder", id: location.id, name: location.name, path: index.path(location.parentId) });
+  }
+  return new Map([...rooms].map(([id, { total, limit, own, spaces, nearby }]) =>
+    [id, { total, hits: [...own, ...spaces, ...nearby].slice(0, limit) }]));
+}
+export function filterItems(state, index, query) {
+  const terms = searchTerms(query);
+  return terms.length
+    ? state.items.filter((_, position) => terms.every((term) => index.search[position].text.includes(term)))
+    : state.items;
+}
+export function filterContainers(state, index, query, roomId = null) {
+  const terms = searchTerms(query);
+  return state.locations.filter((location) => location.parentId !== null &&
+    (!roomId || index.rootOf.get(location.id) === roomId) &&
+    (!terms.length || terms.every((term) => `${index.path(location.id)} ${location.description}`.toLowerCase().includes(term))));
+}
+// Quick filters go by an item's artwork and a short list of everyday words.
+export const itemGroups = {
+  tools: {
+    label: "Tools & gear", images: ["tools", "cables"],
+    words: /\b(tool|toolbox|drill|hammer|screwdriver|wrench|socket|saw|pliers|tape measure|ladder|level|sander|screw|nail|bolt|rope|tent|lantern|headlamp|flashlight|torch|batteries|battery|extension cord|cable|paint)s?\b/i,
+  },
+  essentials: {
+    label: "Everyday essentials", images: ["keys", "phone", "headphones", "shoes"],
+    words: /\b(key|wallet|passport|glasses|sunglasses|umbrella|first[- ]aid|medicine|toothbrush|toiletry|toiletries|towel|remote|charger|phone|headphone|backpack|jacket|coat)s?\b/i,
+  },
+};
+const inGroup = ({ images, words }, item) => images.includes(item.image) || words.test(item.name);
+// Asked on every home render, so the answer is kept for as long as the index is.
+const groupAnswers = new WeakMap();
+export function groupHasItems(state, index, group) {
+  if (!groupAnswers.has(index)) groupAnswers.set(index, {});
+  return groupAnswers.get(index)[group] ??= state.items.some((item) => inGroup(itemGroups[group], item));
+}
+export function groupRooms(state, index, group, limitFor = () => 4) {
+  const rooms = new Map();
+  for (const item of state.items) {
+    if (!inGroup(itemGroups[group], item)) continue;
+    const id = index.rootOf.get(item.locationId);
+    if (!rooms.has(id)) rooms.set(id, { total: 0, limit: limitFor(id), hits: [] });
+    const entry = rooms.get(id);
+    entry.total++;
+    if (entry.hits.length < entry.limit) entry.hits.push({
+      type: "box", id: item.locationId, item: item.id, name: item.name, path: index.path(item.locationId),
+    });
+  }
+  return rooms;
 }
 export function descendants(index, id) {
   const found = new Set(),

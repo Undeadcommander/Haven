@@ -1,6 +1,7 @@
 import { test, expect } from './fixture.js';
 import { initialState, validState } from '../src/store.js';
 import { addHouse } from '../src/houses.js';
+import { setTheme, pageWidth } from "./helpers.js";
 
 const strange = '<img src=x onerror="window.auditInjected=1"> & "quoted"';
 function fixture() {
@@ -126,7 +127,7 @@ test('audit: maximum names keep deletion header and safe controls reachable on a
   s.items.find(i => i.id === 'direct').name = 'W'.repeat(150);
   await page.setViewportSize({ width: 320, height: 480 });
   await seed(page, s);
-  await page.getByRole('combobox', { name: 'Color theme' }).selectOption('dark');
+  await setTheme(page, "Evergreen");
   await openDelete(page);
   await dialog(page).getByLabel('How to move contents').selectOption('separate');
   await dialog(page).getByLabel('Destination for Descendant', { exact: false }).scrollIntoViewIfNeeded();
@@ -136,7 +137,7 @@ test('audit: maximum names keep deletion header and safe controls reachable on a
   // Partial title visibility alone misses a tall fixed header squeezing every
   // destination field into a zero-height scroll area.
   expect(await dialog(page).locator('.delete-content').evaluate(el => el.clientHeight)).toBeGreaterThan(48);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await pageWidth(page)).toBe(320);
   expect(await dialog(page).evaluate(d => d.scrollWidth <= d.clientWidth)).toBe(true);
   await dialog(page).getByRole('button', { name: 'Cancel', exact: true }).click();
 });

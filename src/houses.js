@@ -1,3 +1,4 @@
+import { newId } from "./new-id.js";
 import { createLocationTree } from "./location-tree.js";
 import { removeLocation } from "./inventory-delete.js";
 
@@ -89,7 +90,7 @@ function houseName(houses, name, excludedId) {
   return trimmed;
 }
 
-export function addHouse(inventory, name, id = crypto.randomUUID()) {
+export function addHouse(inventory, name, id = newId()) {
   const normalized = withHouses(inventory);
   const trimmed = houseName(normalized.houses, name);
   if (typeof id !== "string" || !id.trim() || normalized.houses.some((house) => house.id === id))

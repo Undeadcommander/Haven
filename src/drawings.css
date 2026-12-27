@@ -1,0 +1,51 @@
+/* Room, container and item drawings: solid shades of the chosen colour, plus one contrasting colour. */
+.sage, .mint { --pop: #c07a52; }
+.sand { --pop: #5f8272; }
+.blue, .lavender { --pop: #cf9a45; }
+.rose { --pop: #5c7f86; }
+.terracotta { --pop: #4f7f80; }
+.flat-art {
+  --wall: color-mix(in srgb, var(--tone) 15%, var(--wash));
+  --lit: color-mix(in srgb, var(--wash) 25%, #fff);
+  --floor: color-mix(in srgb, var(--tone) 31%, var(--wash));
+  --mid: color-mix(in srgb, var(--tone) 50%, var(--wash));
+  --main: color-mix(in srgb, var(--tone) 78%, var(--wash));
+  --deep: color-mix(in srgb, var(--tone) 86%, #101812);
+  --metal: var(--deep);
+  display: block;
+  background: var(--wall);
+}
+[data-color-scheme="dark"] .flat-art {
+  --lit: color-mix(in srgb, var(--tone) 42%, #f4f1e8);
+  --floor: color-mix(in srgb, var(--tone) 27%, var(--wash));
+  --mid: color-mix(in srgb, var(--tone) 42%, var(--wash));
+  --main: color-mix(in srgb, var(--tone) 66%, var(--wash));
+  --deep: color-mix(in srgb, var(--wash) 52%, #0c100d);
+  --metal: var(--lit);
+}
+.flat-art .wall { fill: var(--wall); }
+.flat-art .lit { fill: var(--lit); }
+.flat-art .floor { fill: var(--floor); }
+.flat-art .mid { fill: var(--mid); }
+.flat-art .main { fill: var(--main); }
+.flat-art .deep { fill: var(--deep); }
+.flat-art .pop { fill: var(--pop); }
+.flat-art .metal { fill: var(--metal); }
+/* Lines take the same shades. */
+.flat-art .ln.ln { fill: none; stroke-width: 2.5; }
+.flat-art .ln.lit { stroke: var(--lit); }
+.flat-art .ln.floor { stroke: var(--floor); }
+.flat-art .ln.mid { stroke: var(--mid); }
+.flat-art .ln.main { stroke: var(--main); }
+.flat-art .ln.deep { stroke: var(--deep); }
+.flat-art .ln.pop { stroke: var(--pop); }
+.flat-art .ln.metal { stroke: var(--metal); }
+
+.image-options .room-art { width: min(85px, 100%); border-radius: 5px; }
+/* On a phone the picture takes the whole option, so the radio button gets its own line. */
+@media (max-width: 480px) { .image-options .image-option:has(.flat-art) { padding-top: 23px; } }
+.image-options .item-art { padding: 4px; border-radius: 8px; }
+.item-symbol:has(.item-art) { padding: 0; }
+.item-symbol .item-art { padding: 3px; }
+/* Closer in, so the container itself shows at this size. */
+.column-art .room-art { transform: scale(1.28); transform-origin: 50% 46%; }

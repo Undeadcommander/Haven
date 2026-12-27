@@ -67,14 +67,14 @@ try {
   }, { inventory, bytes: [...glb] });
   await phase("populatedHouse", async () => { await page.reload(); await page.locator('[data-open="room-0-0"]').first().waitFor(); });
   result.storage = await page.evaluate(async () => ({ localStorageUtf16Bytes: Object.keys(localStorage).reduce((total, key) => total + 2 * (key.length + localStorage.getItem(key).length), 0), estimate: await navigator.storage.estimate(), assetBytes: (await (await import("/src/scan-storage.js")).getAsset("asset-1")).size }));
-  await phase("emptyHouse", async () => { await page.locator("[data-house-toggle]").click(); await page.locator('[data-house-option="10"]').click(); await page.getByRole("heading", { name: "Home, organized." }).waitFor(); });
+  await phase("emptyHouse", async () => { await page.locator("[data-house-toggle]").click(); await page.locator('[data-house-option="10"]').click(); await page.locator(".empty-card").waitFor(); });
   await page.locator("[data-house-toggle]").click(); await page.locator('[data-house-option="0"]').click();
   await page.locator('[data-open="room-0-0"]').first().click();
-  await phase("viewerOpen", async () => { await page.locator("[data-room-scan]").click(); await page.locator("[data-reset-camera]:enabled").waitFor({ timeout: 30000 }); return await page.locator(".scan-status").textContent(); });
+  await phase("viewerOpen", async () => { await page.locator("[data-room-scan]").first().click(); await page.locator("[data-reset-camera]:enabled").waitFor({ timeout: 30000 }); return await page.locator(".scan-status").textContent(); });
   await phase("viewerClosed", async () => { await page.locator("[data-close-scan]").click(); await page.locator(".scan-dialog").waitFor({ state: "detached" }); });
   let backup;
-  await phase("export", async () => { const downloadPromise = page.waitForEvent("download"); await page.locator(".sidebar [data-export]").click(); const download = await downloadPromise; backup = resolve(auditDirectory, "ram-backup.json"); await download.saveAs(backup); return { backupBytes: (await (await import("node:fs/promises")).stat(backup)).size }; });
-  await phase("restore", async () => { const chooserPromise = page.waitForEvent("filechooser"); await page.locator(".sidebar [data-import]").click(); const chooser = await chooserPromise; await chooser.setFiles(backup); await page.getByText("Restore this backup?").waitFor(); await page.getByRole("button", { name: "Restore", exact: true }).click(); await page.getByText("All houses, inventory, and scans have been restored.").waitFor({ timeout: 30000 }); });
+  await phase("export", async () => { const downloadPromise = page.waitForEvent("download"); await page.locator('[data-pop-toggle="backup"]').click(); await page.locator('[data-pop="backup"] [data-export]').click(); const download = await downloadPromise; backup = resolve(auditDirectory, "ram-backup.json"); await download.saveAs(backup); return { backupBytes: (await (await import("node:fs/promises")).stat(backup)).size }; });
+  await phase("restore", async () => { const chooserPromise = page.waitForEvent("filechooser"); await page.locator('[data-pop-toggle="backup"]').click(); await page.locator('[data-pop="backup"] [data-import]').click(); const chooser = await chooserPromise; await chooser.setFiles(backup); await page.getByText("Restore this backup?").waitFor(); await page.getByRole("button", { name: "Restore", exact: true }).click(); await page.getByText("All houses, inventory, and scans have been restored.").waitFor({ timeout: 30000 }); });
   result.errors = session.errors;
   await saveAuditResult("ram", result);
   await writeRamReport(result);

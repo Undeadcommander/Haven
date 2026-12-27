@@ -1,3 +1,4 @@
+import { newId } from "./new-id.js";
 import { initialState, validState } from "./store.js";
 import { withHouses, MAX_HOUSE_NAME_LENGTH } from "./houses.js";
 import { deletionKey, isDeletingRecord } from "./delete-account-data.js";
@@ -388,7 +389,7 @@ export class AccountSync {
 export function mergeGuestInventory(
   account,
   guest,
-  id = () => crypto.randomUUID(),
+  id = () => newId(),
 ) {
   account = withHouses(account);
   guest = withHouses(guest);

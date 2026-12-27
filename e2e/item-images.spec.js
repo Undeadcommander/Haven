@@ -1,5 +1,6 @@
 import { test, expect } from "./fixture.js";
 import { readFile } from "node:fs/promises";
+import { backupAction, openAllItems, pageWidth } from "./helpers.js";
 
 const save = async (page) => {
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -13,7 +14,7 @@ test("item presets persist through editing and moving, with uploads and backups"
   await page.goto("/#room/living-room");
   await page.getByRole("button", { name: "Add item", exact: true }).first().click();
   await page.getByRole("textbox", { name: "Item name" }).fill("Spare keys");
-  await expect(page.locator('.image-options input[type="radio"]')).toHaveCount(14);
+  await expect(page.locator('.image-options input[type="radio"]')).toHaveCount(19);
   await page.getByRole("radio", { name: "Keys", exact: true }).check();
   await save(page);
   await expect(page.locator(".item-symbol .item-art")).toBeVisible();
@@ -37,18 +38,18 @@ test("item presets persist through editing and moving, with uploads and backups"
   const drawer = (await saved(page)).locations.find(l => l.name === "Key drawer");
   await page.getByRole("combobox", { name: "Location", exact: true }).selectOption(drawer.id);
   await save(page);
-  await page.getByRole("button", { name: /All items/ }).click();
+  await openAllItems(page);
   await page.reload();
   await expect(page.locator(".item-symbol img")).toBeVisible();
   expect((await saved(page)).items[0]).toMatchObject({ image, locationId: drawer.id });
   const downloading = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export a backup", exact: true }).click();
+  await backupAction(page, "Export a backup");
   const download = await downloading;
   const backup = JSON.parse(await readFile(await download.path(), "utf8"));
   expect(backup.inventory.items[0].image).toBe(image);
   await page.setViewportSize({ width: 320, height: 740 });
   await settings(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await pageWidth(page)).toBe(320);
   await expect(page.getByRole("radio", { name: "Your photo" })).toBeChecked();
   await page.getByLabel("Upload your own image").setInputFiles({ name: "bad.png", mimeType: "image/png", buffer: Buffer.from("bad") });
   await expect(page.locator("[data-image-status]")).toContainText("could not be read");

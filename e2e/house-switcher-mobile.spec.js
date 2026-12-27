@@ -67,7 +67,7 @@ test("outside taps and keyboard navigation still dismiss the mobile picker", asy
   await trigger.tap();
   const search = page.getByRole("searchbox", { name: "Search houses" });
   await search.tap();
-  await page.getByRole("searchbox", { name: "Search items and rooms" }).tap();
+  await page.touchscreen.tap(4, 700);
   await expect(panel).toBeHidden();
 
   await trigger.press("ArrowDown");

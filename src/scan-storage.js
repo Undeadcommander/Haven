@@ -1,3 +1,4 @@
+import { newId } from "./new-id.js";
 import { validAssetId } from "./scan-data.js";
 import { validState } from "./store.js";
 
@@ -52,7 +53,7 @@ const key = (id, scope) => {
 // Array keys cannot collide with the string keys used for scan files.
 const ownerKey = (id, scope) => ["backup-owner", key(id, scope)];
 const STAGING_LIFETIME = 60 * 60 * 1000;
-const stagingOwner = (owner = crypto.randomUUID()) => ({ owner, expiresAt: Date.now() + STAGING_LIFETIME });
+const stagingOwner = (owner = newId()) => ({ owner, expiresAt: Date.now() + STAGING_LIFETIME });
 export async function getAsset(id, scope = activeScope) {
   let blob = await transaction("readonly", (s) => s.get(key(id, scope)));
   return blob;
@@ -345,7 +346,7 @@ export async function stageBackup(backup, scope = activeScope) {
       throw Error("This backup contains conflicting copies of a scan file.");
     assets.set(asset.id, asset.data);
   }
-  const owner = crypto.randomUUID();
+  const owner = newId();
   const rollback = () => rollbackStaged(created, scope, owner);
   try {
     const formatsByAsset = new Map();

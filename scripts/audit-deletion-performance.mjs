@@ -6,6 +6,8 @@ import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 import { validState } from '../src/store.js';
 
+const origin = `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 5173}`;
+
 export function deletionFixture(containers = 100, items = 1000, deep = false) {
   const location = (id, parentId, name) => ({ id, parentId, name, description: '', color: 'sage' });
   const data = { version: 1, locations: [location('source', null, 'Source'), location('target', null, 'Target')], items: [], scans: [], markers: [] };
@@ -23,7 +25,7 @@ export function deletionFixture(containers = 100, items = 1000, deep = false) {
 export async function isolate(context, { instrument = false } = {}) {
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
-    return ['http:', 'https:'].includes(url.protocol) && url.origin !== 'http://127.0.0.1:5173' ? route.abort() : route.continue();
+    return ['http:', 'https:'].includes(url.protocol) && url.origin !== origin ? route.abort() : route.continue();
   });
   await context.route('**/src/firebase-config.json*', route => route.fulfill({ contentType: 'application/javascript', body: 'export default {enabled:false};' }));
   if (instrument) for (const [file, names] of [
@@ -50,7 +52,7 @@ export async function isolate(context, { instrument = false } = {}) {
 }
 
 export async function seed(page, data) {
-  await page.goto('http://127.0.0.1:5173');
+  await page.goto(origin);
   await page.evaluate(data => { localStorage.clear(); localStorage.setItem('haven-inventory', JSON.stringify(data)); }, data);
   await page.reload();
   await page.waitForSelector('[data-location-settings="source"]');

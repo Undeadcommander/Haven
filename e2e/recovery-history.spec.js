@@ -2,6 +2,7 @@ import { test, expect } from "./fixture.js";
 import { readFileSync } from "node:fs";
 import { initialState } from "../src/store.js";
 import { addHouse } from "../src/houses.js";
+import { backupAction, startAddHouse } from "./helpers.js";
 
 function collection() {
   const inventory = addHouse(initialState(), "Lake house", "lake");
@@ -43,13 +44,13 @@ for (const failure of ["malformed", "temporary read"]) {
     await expect(page.locator("main .warning")).toContainText("could not be loaded");
     await attemptRoom(page);
     expect(await page.evaluate(() => localStorage.getItem("haven-inventory"))).toBe(raw);
-    await page.locator("[data-house-add]").click();
+    await startAddHouse(page);
     await page.getByRole("textbox", { name: "House name" }).fill("Unsaved house");
     await page.locator("#editor").getByRole("button", { name: "Add house", exact: true }).click();
     await expect(page.locator("#editor [data-settings-error]")).toBeVisible();
     await page.locator("#editor").getByRole("button", { name: "Cancel", exact: true }).click();
     const downloadEvent = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Export a backup", exact: true }).first().click();
+    await backupAction(page, "Export a backup");
     const download = await downloadEvent;
     expect(download.suggestedFilename()).toContain("raw-recovery");
     expect(readFileSync(await download.path(), "utf8")).toBe(raw);
@@ -62,13 +63,13 @@ test("an explicit valid restore can replace unreadable saved data", async ({ pag
   await page.goto("/");
   const replacement = collection();
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Restore a backup", exact: true }).first().click();
+  await backupAction(page, "Restore a backup");
   await (await chooser).setFiles({ name: "recovery.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(replacement)) });
   await page.getByRole("button", { name: "Restore", exact: true }).click();
   await expect(page.locator("#editor")).not.toBeVisible();
   await expect(page.locator("main > .warning")).toHaveCount(0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("haven-inventory")).items[0].name)).toBe("Lake keys");
-  await page.locator("[data-house-add]").click();
+  await startAddHouse(page);
   await page.getByRole("textbox", { name: "House name" }).fill("Recovery complete");
   await page.locator("#editor").getByRole("button", { name: "Add house", exact: true }).click();
   await expect(page.locator("[data-house-name]")).toHaveText("Recovery complete");
@@ -119,7 +120,7 @@ test("legacy room links select their house and stale room links fall back safely
     history.pushState({ houseId: "removed-house", scope: null }, "", "#room/removed-room");
     window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
   });
-  await expect(page.locator("h1")).toHaveText("Home, organized.");
+  await expect(page.locator("h1")).toHaveText("Lake house");
   expect(await page.evaluate(() => location.hash)).toBe("");
 });
 
@@ -159,7 +160,7 @@ test("account sign-in and sign-out cannot unlock unreadable guest data", async (
   await expect(page.locator("main .warning")).toContainText("could not be loaded");
   await page.evaluate(async () => { await window.recoveryAuth({ uid: "alice", displayName: "Alice" }); });
   await expect(page.locator("main > .warning")).toHaveCount(0);
-  await page.locator("[data-house-add]").click();
+  await startAddHouse(page);
   await page.getByRole("textbox", { name: "House name" }).fill("Account house");
   await page.locator("#editor").getByRole("button", { name: "Add house", exact: true }).click();
   await expect(page.locator("[data-house-name]")).toHaveText("Account house");
@@ -181,7 +182,7 @@ test("a restore finishing lease cleanup cannot reset a newer externally replaced
   await seed(page, JSON.stringify(collection()));
   await page.goto("/");
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Restore a backup", exact: true }).first().click();
+  await backupAction(page, "Restore a backup");
   await (await chooser).setFiles({
     name: "backup.json", mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify({ format: "haven-backup", version: 2, inventory: collection(), assets: [] })),

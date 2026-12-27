@@ -1,6 +1,7 @@
 import { test, expect } from "./fixture.js";
 import { initialState } from "../src/store.js";
 import { inventoryForHouse } from "../src/houses.js";
+import { addContainer, startAddHouse } from "./helpers.js";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -42,7 +43,7 @@ test.afterEach(async ({ page }, testInfo) => {
 });
 
 async function createHouse(page, name, keyboard = false) {
-  await page.locator("[data-house-add]").click();
+  await startAddHouse(page);
   const input = page.getByRole("textbox", { name: "House name" });
   await input.fill(name);
   if (keyboard) await input.press("Enter");
@@ -52,7 +53,8 @@ async function createHouse(page, name, keyboard = false) {
 }
 
 async function createLocation(page, name, room = false) {
-  await page.locator(room ? ".heading-actions [data-add-root]" : "[data-add-location]").click();
+  if (room) await page.locator(".dock [data-add-root]").click();
+  else await addContainer(page);
   await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
   await page.locator("#editor").getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("button", { name: "Open " + name, exact: true }).click();
@@ -64,6 +66,13 @@ async function createItem(page, name) {
   await page.getByRole("textbox", { name: "Item name" }).fill(name);
   await page.locator("#editor").getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".item-row").filter({ hasText: name })).toBeVisible();
+}
+
+// Phones have no Haven button inside a room, so step up a level at a time.
+async function backHome(page) {
+  const home = page.getByRole("button", { name: "Haven home", exact: true });
+  while (!await home.isVisible()) await page.locator("[data-up]").click();
+  await home.click();
 }
 
 async function assertResponsive(page) {
@@ -181,7 +190,7 @@ for (const metadata of ["baseAssets", "clean acknowledgment"]) {
     await page.getByRole("button", { name: "Open Immediate account room", exact: true }).click();
     await createLocation(page, "Immediate account container");
     await createItem(page, "Immediate account item");
-    await page.locator(".breadcrumb [data-home]").click();
+    await page.locator('[aria-label="Haven home"]').click();
     await createHouse(page, "Another account house", true);
     await createLocation(page, "Another immediate room", true);
     await createItem(page, "Another immediate item");
@@ -238,11 +247,11 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
       await createItem(page, "Container item " + suffix);
       await createLocation(page, "Nested container " + suffix);
       await createItem(page, "Nested item " + suffix);
-      await page.locator(".breadcrumb [data-home]").click();
-      await expect(page.locator("h1")).toHaveText("Home, organized.");
+      await backHome(page);
+      await expect(page.locator("h1")).toHaveText("House " + suffix);
       await createLocation(page, "Second room " + suffix, true);
       await createItem(page, "Second room item " + suffix);
-      await page.locator(".breadcrumb [data-home]").click();
+      await backHome(page);
       await assertResponsive(page);
     }
     const inventory = await page.evaluate(() => JSON.parse(localStorage.getItem("haven-inventory")));
@@ -266,7 +275,7 @@ test("back-to-back empty house creation remains interactive before adding invent
   await page.goBack();
   await expect(page.locator("h1")).toHaveText("Immediate room");
   await page.goBack();
-  await expect(page.locator("h1")).toHaveText("Home, organized.");
+  await expect(page.locator("h1")).toHaveText("Consecutive house 8");
   await createHouse(page, "After leaving room");
   await createLocation(page, "Still responsive", true);
   await createItem(page, "After leaving item");
@@ -303,7 +312,7 @@ test("cancel and reopen forms before native close events are delivered", async (
 
 test("house submit immediately opens another form before old dialog close events", async ({ page }) => {
   await page.goto("/");
-  await page.locator("[data-house-add]").click();
+  await startAddHouse(page);
   await page.getByRole("textbox", { name: "House name" }).fill("Same task house");
   const result = await page.evaluate(async () => {
     const previous = document.querySelector("#editor");
@@ -326,7 +335,7 @@ test("house submit immediately opens another form before old dialog close events
 
 test("a detached house form cannot submit twice and freeze later dialogs", async ({ page }) => {
   await page.goto("/");
-  await page.locator("[data-house-add]").click();
+  await startAddHouse(page);
   await page.getByRole("textbox", { name: "House name" }).fill("Repeated submission house");
   await page.evaluate(() => {
     const form = document.querySelector("#editor form");

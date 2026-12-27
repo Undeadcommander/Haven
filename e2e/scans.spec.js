@@ -1,4 +1,5 @@
 import { test, expect } from "./fixture.js";
+import { backupAction, setTheme, pageWidth } from "./helpers.js";
 const fixture = "e2e/fixtures/room.obj";
 async function openRoom(page) {
   await page.goto("/");
@@ -33,22 +34,24 @@ test("dark mode persists and item transfer updates search and room contents", as
 }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await openRoom(page);
-  await page.getByRole("combobox", { name: "Color theme" }).selectOption("dark");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await setTheme(page, "Evergreen");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "evergreen");
   await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "evergreen");
   await page
     .getByRole("button", { name: "Add item", exact: true })
     .first()
     .click();
   await page.getByRole("textbox", { name: "Item name" }).fill("Camera");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.locator("[data-add-root]").first().click();
+  await page.getByRole("button", { name: "Haven home", exact: true }).click();
+  await page.locator(".dock [data-add-root]").click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Office");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.getByRole("button", { name: "Move Camera", exact: true }).click();
-  await page.getByLabel("Destination").selectOption({ label: "Office" });
-  await page.getByRole("button", { name: "Move item", exact: true }).click();
+  await page.getByRole("button", { name: "Open Living room", exact: true }).click();
+  await page.getByRole("button", { name: "Settings for Camera", exact: true }).click();
+  await page.getByRole("combobox", { name: "Location", exact: true }).selectOption({ label: "Office" });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".item-row")).toHaveCount(0);
   await page.getByRole("searchbox").fill("Camera");
   await expect(page.locator(".search-result")).toContainText("Office");
@@ -91,7 +94,7 @@ test("imported scan supports item and container markers, persistence, backup and
     .click();
   await expect(page.locator("h1")).toHaveText("Tool cabinet");
   await expect(
-    page.getByRole("button", { name: "Add a container" }),
+    page.getByRole("button", { name: "Add a container", exact: true }),
   ).toBeVisible();
   await page
     .locator(".breadcrumb")
@@ -114,17 +117,18 @@ test("imported scan supports item and container markers, persistence, backup and
   await expect(page.locator(".scan-dot")).toHaveCount(2);
   await page.getByRole("button", { name: "Close scan" }).click();
   const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export a backup" }).first().click();
+  await backupAction(page, "Export a backup");
   const download = await downloadPromise;
   await download.saveAs("/tmp/haven-scans-backup.json");
-  await page.locator("[data-add-root]").first().click();
+  await page.getByRole("button", { name: "Haven home", exact: true }).click();
+  await page.locator(".dock [data-add-root]").click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Workshop");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Move Spare keys", exact: true })
-    .click();
-  await page.getByLabel("Destination").selectOption({ label: "Workshop" });
-  await page.getByRole("button", { name: "Move item", exact: true }).click();
+  await page.getByRole("button", { name: "Open Living room", exact: true }).click();
+  await page.getByRole("button", { name: "Settings for Spare keys", exact: true }).click();
+  await page.getByRole("combobox", { name: "Location", exact: true }).selectOption({ label: "Workshop" });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator("#editor")).toBeHidden();
   await openViewer(page);
   await expect(page.locator(".scan-dot")).toHaveCount(1);
   await expect(
@@ -132,10 +136,10 @@ test("imported scan supports item and container markers, persistence, backup and
   ).toBeVisible();
   await page.getByRole("button", { name: "Close scan" }).click();
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Restore a backup" }).first().click();
+  await backupAction(page, "Restore a backup");
   await (await chooser).setFiles("/tmp/haven-scans-backup.json");
   await page.getByRole("button", { name: "Restore", exact: true }).click();
-  await expect(page.locator("h1")).toHaveText("Home, organized.");
+  await expect(page.locator("h1")).toHaveText("My home");
   await page
     .getByRole("button", { name: "Open Living room", exact: true })
     .click();
@@ -173,7 +177,7 @@ test("unsupported camera scanning explains import fallback; mobile supports tap 
     .fill("Book");
   await page.getByRole("button", { name: "Save marker" }).click();
   await expect(page.locator(".scan-dot")).toHaveCount(1);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+  expect(await pageWidth(page)).toBe(
     390,
   );
   await page.screenshot({

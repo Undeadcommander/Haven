@@ -1,6 +1,7 @@
 import { test as base, expect } from "@playwright/test";
 import { initialState, validState } from "../src/store.js";
 import { addHouse, LAST_HOUSE_DELETE_MESSAGE, removeHouse, withHouses } from "../src/houses.js";
+import { startAddHouse } from "./helpers.js";
 
 const uid = "house-sync-user";
 const accountKey = `haven-account:${uid}`;
@@ -260,7 +261,7 @@ test("cancelling a queued guest deletion prevents its later write and leaves new
     await submitDelete(first, { wait: false });
     await first.waitForFunction(() => !!window.__resumeInventoryWrite);
     await editor(first).getByRole("button", { name: "Cancel", exact: true }).click();
-    await first.locator("[data-house-add]").click();
+    await startAddHouse(first);
     await editor(first).getByRole("textbox", { name: "House name" }).fill("New home");
     await first.evaluate(() => window.__resumeInventoryWrite());
     await expect(editor(first).getByRole("heading")).toHaveText("Add a house");
@@ -303,7 +304,7 @@ for (const account of [false, true]) {
       expect(committed).toEqual(removeHouse(before, "my-home", { mode: "delete" }));
       await editor(first).getByRole("button", { name: "Cancel", exact: true }).click();
       await expect(first.locator("[data-house-name]")).toHaveText("Lake");
-      await first.locator(".heading-actions [data-add-root]").click();
+      await first.locator(".dock [data-add-root]").click();
       await editor(first).getByRole("textbox", { name: "Name", exact: true }).fill("After committed deletion");
       await editor(first).getByRole("button", { name: "Save", exact: true }).click();
       await expect(editor(first)).toBeHidden();
@@ -338,7 +339,7 @@ test("an auth change while an account deletion waits for its lock preserves both
     expect(await stored(value)).toEqual(before);
     expect(await first.evaluate(() => localStorage.getItem("haven-inventory"))).toBe(guest);
     await expect(first.locator("[data-house-name]")).toHaveText("My home");
-    await first.locator(".heading-actions [data-add-root]").click();
+    await first.locator(".dock [data-add-root]").click();
     await editor(first).getByRole("textbox", { name: "Name", exact: true }).fill("Guest room");
     await editor(first).getByRole("button", { name: "Save", exact: true }).click();
     await expect(first.getByRole("button", { name: "Open Guest room", exact: true })).toBeVisible();

@@ -1,5 +1,6 @@
 import { test, expect } from "./fixture.js";
 import { readFile } from "node:fs/promises";
+import { addContainer, backupAction, setTheme, pageWidth } from "./helpers.js";
 
 const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("haven-inventory")));
 const save = async (page) => {
@@ -30,9 +31,13 @@ async function artworkColors(page) {
   return colors.preview;
 }
 
-const cardColors = (page, name) => page.getByRole("button", { name: `Open ${name}`, exact: true }).locator(".card-image").evaluate((element) => {
-  const style = getComputedStyle(element);
-  return { color: style.color, background: style.backgroundColor };
+const cardColors = (page, name) => page.getByRole("button", { name: `Open ${name}`, exact: true }).locator(".card-image, .column-art, .icon").evaluate((element) => {
+  // Tiles and their pictures wear tints mixed from the wash, so compare the wash itself.
+  const probe = element.appendChild(document.createElement("i"));
+  probe.style.color = "var(--wash)";
+  const colors = { color: getComputedStyle(element).color, background: getComputedStyle(probe).color };
+  probe.remove();
+  return colors;
 });
 
 test("room and container images can be chosen at creation and changed through gears", async ({ page }) => {
@@ -49,7 +54,7 @@ test("room and container images can be chosen at creation and changed through ge
   await save(page);
   expect(await cardColors(page, "Study")).toEqual(mint);
   expect((await saved(page)).locations.find(l => l.name === "Study")).toMatchObject({ image: "garage", color: "mint" });
-  await page.getByRole("combobox", { name: "Color theme" }).selectOption("plum");
+  await setTheme(page, "Graphite");
   const darkMint = await cardColors(page, "Study");
   await settings(page, "Study");
   expect(await artworkColors(page)).toEqual(darkMint);
@@ -109,13 +114,13 @@ test("uploads persist, invalid files preserve the photo, and the living room pre
   expect((await saved(page)).locations[0].color).toBe("lavender");
   expect(image).toMatch(/^data:image\/jpeg;base64,/);
   const downloadEvent = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export a backup", exact: true }).click();
+  await backupAction(page, "Export a backup");
   const download = await downloadEvent;
   const backup = JSON.parse(await readFile(await download.path(), "utf8"));
   expect(backup.inventory.locations[0].image).toBe(image);
   await page.setViewportSize({ width: 320, height: 740 });
   await settings(page, "Living room");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await pageWidth(page)).toBe(320);
   await expect(page.getByRole("radio", { name: "Your photo" })).toBeChecked();
   await expect(page.getByRole("radio", { name: "lavender", exact: true })).toBeChecked();
   await expect(page.locator('input[name="color"]:enabled')).toHaveCount(0);
@@ -144,9 +149,9 @@ test("a custom photo can be uploaded when creating a container", async ({ page }
   await page.getByRole("button", { name: "Use photo", exact: true }).click();
   await expect(page.locator("[data-image-status]")).toContainText("Photo ready");
   await save(page);
-  await expect(page.locator(".card-image img")).toBeVisible();
+  await expect(page.locator(".column-art img")).toBeVisible();
   await page.reload();
-  await expect(page.locator(".card-image img")).toBeVisible();
+  await expect(page.locator(".column-art img")).toBeVisible();
 });
 
 
@@ -261,7 +266,7 @@ test.describe("touch cropping", () => {
     for (let i = 0; i < 10; i++) await selection.press("Shift+ArrowDown");
     const moved = await cropRect(page);
     expect(moved.top + moved.height).toBeCloseTo(100, 4);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    expect(await pageWidth(page)).toBe(320);
     await session.detach();
   });
 });
@@ -271,7 +276,7 @@ for (const kind of ["room", "container"]) {
     await page.setViewportSize({ width: 320, height: 740 });
     await page.goto(kind === "room" ? "/" : "/#room/living-room");
     if (kind === "room") await page.getByRole("button", { name: "Add room", exact: true }).first().click();
-    else await page.locator("[data-add-location]").click();
+    else await addContainer(page);
     const name = `Cropped ${kind}`;
     await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
     await page.getByRole("radio", { name: "rose", exact: true }).check();
@@ -279,7 +284,7 @@ for (const kind of ["room", "container"]) {
     await page.getByLabel("Upload your own image").setInputFiles(file);
     await expect(page.locator("[data-photo-editor]")).toBeVisible();
     await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    expect(await pageWidth(page)).toBe(320);
     const canvas = page.locator("[data-photo-canvas]");
     const bounds = await canvas.boundingBox();
     expect(bounds.x).toBeGreaterThanOrEqual(0);

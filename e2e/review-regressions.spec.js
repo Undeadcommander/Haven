@@ -1,6 +1,7 @@
 import { test, expect } from "./fixture.js";
 import { initialState } from "../src/store.js";
 import { triangleGLB } from "../tests/helpers/scan-fixtures.js";
+import { backupAction, openAllItems } from "./helpers.js";
 
 const triangle = "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
 async function assetKeys(page) {
@@ -56,7 +57,7 @@ test(`restore rejects ${label} and rolls back earlier staged scans`, async ({ pa
   };
 
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Restore a backup" }).first().click();
+  await backupAction(page, "Restore a backup");
   await (await chooser).setFiles({
     name: "empty-point-cloud.json",
     mimeType: "application/json",
@@ -180,14 +181,19 @@ test("large inventory pages stay bounded and search opens the page containing it
   await page.locator(".search-result").click();
   await expect(page.locator(".item-row")).toHaveCount(5);
   await expect(page.locator(".highlight")).toContainText("Book 204");
-  await page.getByRole("button", { name: "Delete Book 204", exact: true }).click();
+  await page.getByRole("button", { name: "Settings for Book 204", exact: true }).click();
+  await page.getByRole("button", { name: "Delete item", exact: true }).click();
   await page.getByRole("button", { name: "Delete item", exact: true }).click();
   await expect(page.locator(".item-row")).toHaveCount(4);
-  await page.locator("[data-all]").click();
-  await expect(page.locator(".item-row")).toHaveCount(100);
   await page.getByRole("searchbox").fill("Book");
   await expect(page.locator(".search-result")).toHaveCount(30);
   await expect(page.locator(".results-label")).toHaveText("204 results · showing first 30");
+  await openAllItems(page);
+  await expect(page.locator(".item-row")).toHaveCount(100);
+  await page.getByRole("searchbox").fill("Book 20");
+  await expect(page.locator(".results-label")).toHaveText("6 matching items");
+  await expect(page.locator(".item-row")).toHaveCount(6);
+  await page.locator(".item-row").first().locator(".item-path").click();
   await page.getByRole("searchbox").fill("Book 000");
   await page.locator(".search-result").click();
   await page.getByRole("button", { name: "Add item", exact: true }).first().click();

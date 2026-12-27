@@ -2,6 +2,7 @@ import { test, expect } from "./fixture.js";
 import { initialState, validState } from "../src/store.js";
 import { addHouse, inventoryForHouse } from "../src/houses.js";
 import { houseDeletionFixture } from "../scripts/audit-house-deletion.mjs";
+import { setTheme, startAddHouse, pageWidth } from "./helpers.js";
 
 function fixture() {
   const data = addHouse(addHouse(initialState(), "Lake house", "lake"), "City apartment", "city");
@@ -87,7 +88,7 @@ test("moving house contents together keeps rooms, nested items, scans and pins a
   await expect(editor(page)).toBeHidden();
   await expect(page.locator("[data-house-name]")).toHaveText("Lake house");
   await expect(page.locator("[data-house-toggle]")).toBeFocused();
-  await expect(page.locator("h1")).toHaveText("Home, organized.");
+  await expect(page.locator("h1")).toHaveText("Lake house");
   const after = await inventory(page);
   expect(after.houses.map((house) => house.id)).toEqual(["lake", "city"]);
   expect(after.locations).toEqual(before.locations.map((location) => location.houseId === "my-home" ? { ...location, houseId: "lake" } : location));
@@ -232,7 +233,7 @@ for (const occupied of [false, true]) {
     await submit(page, "Cancel").click();
     expect(await inventory(page)).toEqual(before);
 
-    await page.locator("[data-house-add]").click();
+    await startAddHouse(page);
     await editor(page).getByLabel("House name", { exact: true }).fill("Another home");
     await submit(page, "Add house").click();
     await expect(page.locator("[data-house-name]")).toHaveText("Another home");
@@ -271,7 +272,7 @@ test("the last-house handler rejects a forced click without changing saved inven
 test("a failed second-house save cannot enable deletion of the last house", async ({ page }) => {
   await seed(page, initialState());
   const before = await inventory(page);
-  await page.locator("[data-house-add]").click();
+  await startAddHouse(page);
   await editor(page).getByLabel("House name", { exact: true }).fill("Unsaved home");
   await page.evaluate(() => {
     const original = Storage.prototype.setItem;
@@ -295,7 +296,7 @@ test("house deletion choices stay paginated and fit narrow screens in dark mode"
     data.locations.push({ id: `room-${offset}`, parentId: null, houseId: "my-home", name: `Room ${offset}`, description: "", color: "sage" });
   await page.setViewportSize({ width: 320, height: 740 });
   await seed(page, data);
-  await page.getByRole("combobox", { name: "Color theme" }).selectOption("dark");
+  await setTheme(page, "Evergreen");
   await openDelete(page);
   await editor(page).getByRole("combobox", { name: "Destination house", exact: true }).selectOption("lake");
   await editor(page).getByLabel("How to move contents").selectOption("separate");
@@ -305,7 +306,7 @@ test("house deletion choices stay paginated and fit narrow screens in dark mode"
   await editor(page).getByLabel("Destination for Room 24", { exact: false }).selectOption("city");
   await submit(page, "Previous contents").click();
   await expect(editor(page).getByLabel("Destination for Living room", { exact: false })).toHaveValue("city");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await pageWidth(page)).toBe(320);
   expect(await editor(page).evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth)).toBe(true);
   await submit(page, "Move contents & delete").click();
   await expect(editor(page)).toBeHidden();

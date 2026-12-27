@@ -25,13 +25,13 @@ export function houseSwitcherMarkup({ houses, activeHouseId }) {
         <span class="house-switcher__name" data-house-name>${escapeHtml(name)}</span>
         <svg class="house-switcher__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="house-switcher__chevron-down" d="m6 9 6 6 6-6"/><path class="house-switcher__chevron-up" d="m6 15 6-6 6 6"/></svg>
       </button>
-      <button class="house-switcher__add" type="button" data-house-add><svg class="house-switcher__plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg> Add house</button>
     </div>
     <div class="house-switcher__panel" id="${id}-panel" data-house-panel role="region" aria-label="Switch house" hidden>
       <label class="house-switcher__search-label" for="${id}-search">Search houses</label>
       <input class="house-switcher__search" id="${id}-search" data-house-search type="search" placeholder="Find a house…" autocomplete="off" spellcheck="false" aria-controls="${id}-list" aria-describedby="${id}-status">
       <p class="house-switcher__status" id="${id}-status" data-house-status role="status" aria-live="polite" aria-atomic="true">${houses.length ? `${houses.length} house${houses.length === 1 ? "" : "s"}` : "No houses yet. Use Add house to get started."}</p>
       <ul class="house-switcher__list" id="${id}-list" data-house-list aria-label="Houses">${houses.map((house, index) => `<li data-house-row><button class="house-switcher__option" type="button" data-house-option="${index}"${house.id === activeHouseId ? ' aria-current="true"' : ""} title="${escapeHtml(house.name)}"><span class="house-switcher__name">${escapeHtml(house.name)}</span><span class="house-switcher__check" aria-hidden="true">✓</span></button></li>`).join("")}</ul>
+      <button class="house-switcher__add" type="button" data-house-add><svg class="house-switcher__plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg> Add house</button>
       <button class="house-switcher__rename" type="button" data-house-rename${activeHouse ? "" : " disabled"}>Rename house</button>
       <button class="house-switcher__delete" type="button" data-house-delete${activeHouse && !lastHouse ? "" : " disabled"}${lastHouse ? ` aria-describedby="${id}-delete-help"` : ""}>Delete house</button>
       ${lastHouse ? `<p class="house-switcher__status" id="${id}-delete-help" data-house-delete-help>${LAST_HOUSE_DELETE_MESSAGE}</p>` : ""}

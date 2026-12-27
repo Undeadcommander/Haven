@@ -1,5 +1,6 @@
 import { test, expect } from "./fixture.js";
 import { initialState } from "../src/store.js";
+import { addContainer, pageWidth } from "./helpers.js";
 
 async function seed(page, destination = "office") {
   const inventory = initialState();
@@ -31,7 +32,8 @@ async function seed(page, destination = "office") {
 }
 const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("haven-inventory")));
 async function openImport(page, kind) {
-  await page.getByRole("button", { name: kind === "item" ? "Add item" : "Add a container", exact: kind === "item" }).first().click();
+  if (kind === "item") await page.getByRole("button", { name: "Add item", exact: true }).click();
+  else await addContainer(page);
   await page.getByRole("button", { name: `Import existing ${kind}`, exact: true }).click();
 }
 
@@ -87,7 +89,7 @@ test("container picker excludes ancestors and supports empty lists and creating 
   await expect(page.getByLabel("Choose container").locator("option")).toHaveText([
     "Select an existing container", "Office / Shelf",
   ]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  expect(await pageWidth(page)).toBe(390);
   await page.getByRole("button", { name: "Create a new container" }).click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("New box");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -110,8 +112,7 @@ test("container picker excludes ancestors and supports empty lists and creating 
 
 test("item import honors the selected destination and failed saves can be retried", async ({ page }) => {
   const original = await seed(page);
-  // Exercise the section's Add item button as well as the heading's button.
-  await page.locator(".items-section").getByRole("button", { name: "Add item", exact: true }).click();
+  await page.getByRole("button", { name: "Add item", exact: true }).click();
   await page.getByRole("combobox", { name: "Location", exact: true }).selectOption("shelf");
   await page.getByRole("button", { name: "Import existing item" }).click();
   await expect(page.locator("#editor .modal-description").first()).toContainText("Office / Shelf");

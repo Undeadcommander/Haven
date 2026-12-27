@@ -1,4 +1,5 @@
 import { test, expect } from "./fixture.js";
+import { backupAction, pageWidth } from "./helpers.js";
 test("nested inventory, exact-location search, persistence, editing and deletion", async ({
   page,
 }) => {
@@ -61,7 +62,7 @@ test("mobile layout fits viewport and backup can be restored", async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+  expect(await pageWidth(page)).toBe(
     390,
   );
   await page
@@ -79,14 +80,14 @@ test("mobile layout fits viewport and backup can be restored", async ({
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export a backup" }).first().click();
+  await backupAction(page, "Export a backup");
   const file = await download;
   await file.saveAs("/tmp/haven-test-backup.json");
   await page.getByRole("button", { name: "Open Kitchen", exact: true }).click();
   await page.getByRole("button", { name: "Delete location" }).click();
   await page.getByRole("button", { name: "Delete room", exact: true }).click();
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Restore a backup" }).first().click();
+  await backupAction(page, "Restore a backup");
   await (await chooser).setFiles("/tmp/haven-test-backup.json");
   await page.getByRole("button", { name: "Restore", exact: true }).click();
   await expect(page.locator(".room-card")).toHaveCount(4);

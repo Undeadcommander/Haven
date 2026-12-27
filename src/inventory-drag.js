@@ -20,6 +20,12 @@ export function setupInventoryDrag(root, { getState, getIndex, onMove }) {
       el.classList.remove("drag-source", "drop-ready", "drop-over"),
     );
   }
+  function markTargets() {
+    root.querySelectorAll("[data-drop-location]").forEach((target) =>
+      target.classList.toggle("drop-ready", Boolean(allowed(target))),
+    );
+  }
+  root.addEventListener("drop-targets-added", markTargets);
   function positionPreview(event) {
     if (!preview) return;
     const x = Math.max(8, Math.min(event.clientX + 18, innerWidth - preview.offsetWidth - 8));
@@ -64,9 +70,7 @@ export function setupInventoryDrag(root, { getState, getIndex, onMove }) {
     positionPreview(event);
     element.classList.add("drag-source");
     root.classList.add("inventory-dragging");
-    root.querySelectorAll("[data-drop-location]").forEach((target) =>
-      target.classList.toggle("drop-ready", Boolean(allowed(target))),
-    );
+    markTargets();
   });
   document.addEventListener("dragover", (event) => {
     if (!source) return;

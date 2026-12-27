@@ -1,3 +1,4 @@
+import { newId } from "./new-id.js";
 import {
   doc, collection, query, limit, getDocsFromServer, deleteDoc,
   runTransaction, writeBatch, serverTimestamp,
@@ -14,7 +15,7 @@ export async function removeFirestoreAccount(db, uid, { assertOwner, deleteIdent
       // Existing rules allow this revision marker; active clients stop syncing it.
       tx.set(reference, {
         revision: (record?.revision || 0) + 1,
-        snapshotId: `deleting-${crypto.randomUUID()}`,
+        snapshotId: `deleting-${newId()}`,
         chunkCount: 1,
         previous: record
           ? { snapshotId: record.snapshotId, chunkCount: record.chunkCount }

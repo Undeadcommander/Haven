@@ -40,8 +40,9 @@ unreadable value.
   Entries already directly in the destination are hidden, as are rooms and containers that
   would create a nesting loop.
 - Container destinations exclude the container itself and everything inside it.
-- Mouse drag targets: container cards, room cards, rooms under **MY ROOMS** in the sidebar,
-  and breadcrumb ancestors. Escape or dropping elsewhere cancels. The gear settings provide
+- Mouse drag targets: board columns and the containers nested in them, room tiles, the room
+  pills, breadcrumb ancestors, and rows in the **Spaces** tree. Dragging an item or container
+  over **Spaces** in the dock opens the tree. Escape or dropping elsewhere cancels. The gear settings provide
   the same moves for keyboard and touch users.
 - Moving a container moves all its items, nested containers and their scans. Pins in scans
   outside the moved container are cleared, because they describe its old position; pins in
@@ -52,7 +53,7 @@ unreadable value.
 ## 3D scans
 
 The 3D viewer uses Three.js, loaded only when a scan is opened. Room scanning needs no external
-scanning service or remote fonts.
+scanning service. Fonts are bundled with the app, never loaded from another site.
 
 **Import limits** (validated in `src/scan-limits.js` and `src/scan-model.js` before buffers
 reach Three.js):
