@@ -394,3 +394,51 @@ test("depth failures explain recovery and keep the existing scan and its markers
   await expect(page.locator(".scan-status")).toContainText("Loaded room.obj");
   await expect(page.getByRole("button", { name: "Item marker: Keep these keys", exact: true })).toBeVisible();
 });
+test("resizing while an import is still saving keeps the viewer open", async ({ page }) => {
+  // A slow save leaves the new scan in the inventory before the viewer shows it.
+  await page.addInitScript(() => {
+    const request = navigator.locks.request.bind(navigator.locks);
+    navigator.locks.request = (name, ...rest) => {
+      const work = rest.pop();
+      return request(name, ...rest, async (lock) => {
+        const result = await work(lock);
+        await new Promise((done) => setTimeout(done, 600));
+        return result;
+      });
+    };
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openRoom(page);
+  await openViewer(page);
+  await page.locator("[data-scan-file]").setInputFiles(fixture);
+  for (let i = 0; i < 8; i++) {
+    await page.setViewportSize({ width: 390 + (i % 2) * 4, height: 844 });
+    await page.waitForTimeout(80);
+  }
+  await expect(page.locator(".scan-status")).toContainText("Loaded room.obj");
+});
+
+test("a tap while a scan is still saving asks to wait and keeps the viewer open", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.slowSave = 0;
+    const request = navigator.locks.request.bind(navigator.locks);
+    navigator.locks.request = (name, ...rest) => {
+      const work = rest.pop();
+      return request(name, ...rest, async (lock) => {
+        const result = await work(lock);
+        await new Promise((done) => setTimeout(done, window.slowSave));
+        return result;
+      });
+    };
+  });
+  await openRoom(page);
+  await openViewer(page);
+  await importScan(page);
+  await page.evaluate(() => (window.slowSave = 1500));
+  await page.locator("[data-scan-file]").setInputFiles(fixture);
+  await page.waitForTimeout(400);
+  await page.getByRole("button", { name: "Place marker", exact: true }).click();
+  await expect(page.locator(".scan-status")).toHaveText("Saving… try again in a moment.");
+  await expect(page.locator(".scan-status")).toContainText("Loaded room.obj");
+  await expect(page.locator(".scan-error")).toHaveCount(0);
+});

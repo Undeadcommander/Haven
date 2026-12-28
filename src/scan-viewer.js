@@ -62,6 +62,7 @@ export async function openScanViewer(locationId, api) {
     status.classList.toggle("scan-error", error);
   };
   let persisting = false;
+  const savingNote = "Saving… try again in a moment.";
   const persist = async (next, { isCurrent = () => true } = {}) => {
     if (closed || stale || persisting) return false;
     if ((api.getScope?.() || null) !== openScope) {
@@ -89,6 +90,8 @@ export async function openScanViewer(locationId, api) {
       return false;
     } finally {
       persisting = false;
+      // A note asking to wait is done once the save is.
+      if (status.textContent === savingNote) tell("");
     }
   };
   const deleteUnusedAsset = (id) => {
@@ -172,7 +175,9 @@ export async function openScanViewer(locationId, api) {
   }
   function paint() {
     if (!renderer || closed) return;
-    if (!stale && !ensureCurrentScan()) return;
+    // While a save is under way the inventory already holds the new scan but the
+    // viewer still shows the old one; the save checks for real changes itself.
+    if (!stale && !persisting && !ensureCurrentScan()) return;
     renderer.render(scene, camera);
     for (const m of markers()) {
       const b = markerButtons.get(m.id);
@@ -296,7 +301,7 @@ export async function openScanViewer(locationId, api) {
       );
       b.title = target.name;
       b.textContent = m.kind === "container" ? "▣" : "•";
-      b.onclick = () => showDetails(m.id);
+      b.onclick = () => ready() && showDetails(m.id);
       dots.append(b);
       markerButtons.set(m.id, b);
     }
@@ -319,7 +324,16 @@ export async function openScanViewer(locationId, api) {
     }</div><div class="scan-privacy">Stored in your browser · Included in full backups</div>`;
     panel
       .querySelectorAll("[data-marker-id]")
-      .forEach((b) => (b.onclick = () => showDetails(b.dataset.markerId)));
+      .forEach((b) => (b.onclick = () => ready() && showDetails(b.dataset.markerId)));
+  }
+  // A tap while a save is still under way would see the inventory ahead of the
+  // viewer and take it for a change made elsewhere.
+  function ready(expected = displayedScan) {
+    if (persisting) {
+      tell(savingNote);
+      return false;
+    }
+    return ensureCurrentScan(expected);
   }
   function showDetails(id) {
     if (!ensureCurrentScan()) return;
@@ -343,14 +357,14 @@ export async function openScanViewer(locationId, api) {
       );
     };
     panel.querySelector("[data-unpin]").onclick = async () => {
-      if (!ensureCurrentScan()) return;
+      if (!ready()) return;
       const s = api.getState();
       if (await persist({ ...s, markers: s.markers.filter((x) => x.id !== id) }) && !closed && !stale)
         refreshMarkers();
     };
   }
   function pick(e) {
-    if (!model || busy || !ensureCurrentScan()) return;
+    if (!model || busy || !ready()) return;
     const rect = stage.getBoundingClientRect(),
       ray = new THREE.Raycaster();
     ray.params.Points.threshold =
@@ -404,7 +418,7 @@ export async function openScanViewer(locationId, api) {
     tell("Choose what belongs at this point.");
   }
   function markerForm(kind, position, placementScan) {
-    if (!ensureCurrentScan(placementScan)) return;
+    if (!ready(placementScan)) return;
     menu.hidden = true;
     const { state, index } = snapshot(),
       ids = descendants(index, locationId);
@@ -441,7 +455,7 @@ export async function openScanViewer(locationId, api) {
     panel.querySelector("[data-back-markers]").onclick = listMarkers;
     form.onsubmit = async (e) => {
       e.preventDefault();
-      if (!ensureCurrentScan(placementScan)) return;
+      if (!ready(placementScan)) return;
       if (!validPosition(position)) {
         tell("The marker has invalid coordinates. Choose another point.", true);
         return;
@@ -579,7 +593,7 @@ export async function openScanViewer(locationId, api) {
     }
   }
   dialog.querySelector("[data-import-scan]").onclick = () => {
-    if (!ensureCurrentScan()) return;
+    if (!ready()) return;
     if (
       scan() &&
       !confirm(
@@ -603,7 +617,7 @@ export async function openScanViewer(locationId, api) {
     setBusy(false);
   };
   dialog.querySelector("[data-place-marker]").onclick = () => {
-    if (!ensureCurrentScan()) return;
+    if (!ready()) return;
     placement = !placement;
     dialog
       .querySelector("[data-place-marker]")
@@ -616,7 +630,7 @@ export async function openScanViewer(locationId, api) {
   };
   dialog.querySelector("[data-reset-camera]").onclick = fit;
   dialog.querySelector("[data-remove-scan]").onclick = async () => {
-    if (!ensureCurrentScan()) return;
+    if (!ready()) return;
     const previous = scan();
     if (
       !previous ||
@@ -638,7 +652,7 @@ export async function openScanViewer(locationId, api) {
     }
   };
   dialog.querySelector("[data-capture-scan]").onclick = async () => {
-    if (!ensureCurrentScan()) return;
+    if (!ready()) return;
     const expected = displayedScan;
     if (
       scan() &&

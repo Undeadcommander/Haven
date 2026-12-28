@@ -49,6 +49,8 @@ export function createNavigation(root) {
   let returnY = 0;
   const active = () => !still.matches;
   const ease = "cubic-bezier(.19,.82,.23,1)";
+  const arriving = new WeakSet();
+  const arrive = (a) => a && arriving.add(a);
   function motion(el, frames, duration, easing = ease, delay = 0, cleanup) {
     if (!active() || !el || !el.animate) {
       cleanup?.();
@@ -371,7 +373,7 @@ export function createNavigation(root) {
         translate: dir ? dir * far + "px 0" : "0 " + Math.round(far / 3) + "px",
         opacity: empty && !wait ? 0.4 : 0,
       };
-      motion(el, [from, { translate: "0 0", opacity: 1 }], 330, "cubic-bezier(0,0,.2,1)", wait);
+      arrive(motion(el, [from, { translate: "0 0", opacity: 1 }], 330, "cubic-bezier(0,0,.2,1)", wait));
     }
   }
   function hold(el) {
@@ -383,8 +385,9 @@ export function createNavigation(root) {
       .forEach((node) => node.remove());
     // What stays in place is not part of what leaves.
     ghost.querySelectorAll(fixedParts).forEach((node) => (node.style.visibility = "hidden"));
-    ghost.querySelectorAll(".chip-row").forEach((row, i) => {
-      row.dataset.startScroll = el.querySelectorAll(".chip-row")[i]?.scrollLeft || 0;
+    const rows = ".chip-row,.breadcrumb";
+    ghost.querySelectorAll(rows).forEach((row, i) => {
+      row.dataset.startScroll = el.querySelectorAll(rows)[i]?.scrollLeft || 0;
     });
     // Board columns skip rendering while far away and keep only a remembered
     // size. A fresh copy has no such memory, so each one takes its live height
@@ -412,8 +415,14 @@ export function createNavigation(root) {
   // The leaving picture lives in a closed shadow root with the page's own rules,
   // so the document never holds a second copy of the page's buttons, headings or
   // lists for scripts, extensions or tests to find.
-  // A picture is still leaving, so what is on screen has not fully appeared.
-  const handOff = () => !!document.querySelector(".slide-out");
+  // A picture is still leaving, or the new view is still arriving, so what is on
+  // screen has not fully appeared and is not pictured. Outlines and the dock's
+  // pill never hide the view, so they do not count.
+  const handOff = () =>
+    !!document.querySelector(".slide-out") ||
+    document
+      .getAnimations()
+      .some((a) => arriving.has(a) && a.playState === "running" && a.effect.getComputedTiming().progress < 0.85);
   let sheet, sheetKey;
   function pageSheet() {
     const sheets = [...document.styleSheets];
@@ -438,13 +447,19 @@ export function createNavigation(root) {
       held.chain[i].append(inner);
       inner = held.chain[i];
     }
+    // The sheet is built first: a frame given a shadow root draws only that root,
+    // so one left empty would show nothing.
+    let rules = null;
     try {
-      const shadow = frame.attachShadow({ mode: "closed" });
-      shadow.adoptedStyleSheets = [pageSheet()];
-      shadow.append(inner);
+      rules = pageSheet();
     } catch {
-      frame.append(held.ghost);
+      // Without constructed sheets the copy stays in the page and keeps its styles.
     }
+    if (rules) {
+      const shadow = frame.attachShadow({ mode: "closed" });
+      shadow.adoptedStyleSheets = [rules];
+      shadow.append(inner);
+    } else frame.append(held.ghost);
   }
   function leave(held, dir, d, near) {
     // A render can replace the old view's parent too. The picture then joins its
@@ -526,7 +541,9 @@ export function createNavigation(root) {
       scale: point && !faint(el) ? (back ? ".984" : ".963") : "1",
       transformOrigin: pivot,
     };
-    motion(el, [start, { opacity: 1, scale: "1", transformOrigin: pivot }], ms, revealEase);
+    // An empty card arrives already in full view, so it does not hold back a picture.
+    const a = motion(el, [start, { opacity: 1, scale: "1", transformOrigin: pivot }], ms, revealEase);
+    if (!faint(el)) arrive(a);
   }
   function unfold(surface, old, up, side) {
     const content = contentIn(surface);
@@ -672,15 +689,15 @@ export function createNavigation(root) {
       frame.remove();
       if (surface.dataset.depth === ticket) delete surface.dataset.depth;
     };
-    motion(base, back ? [away, flat] : [flat, away], ms, back ? "ease-out" : curve);
-    motion(
+    arrive(motion(base, back ? [away, flat] : [flat, away], ms, back ? "ease-out" : curve));
+    arrive(motion(
       front,
       back ? [settled, below] : [below, settled],
       ms,
       back ? "cubic-bezier(.44,0,.4,1)" : curve,
       0,
       done,
-    );
+    ));
   }
   let depthId = 0;
   function afterRender(old) {
