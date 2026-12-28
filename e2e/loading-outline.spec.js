@@ -15,7 +15,7 @@ async function open(page, hash = "", theme = "daylight") {
   return release;
 }
 
-for (const [width, height] of [[360, 740], [900, 800], [1440, 900]]) {
+for (const [width, height] of [[360, 740], [800, 800], [900, 800], [1150, 800], [1440, 900]]) {
   test(`the loading outline matches the home page at ${width}px and makes way for it`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const release = await open(page);
