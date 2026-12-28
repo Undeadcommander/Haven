@@ -92,7 +92,7 @@ test("container picker excludes ancestors and supports empty lists and creating 
   expect(await pageWidth(page)).toBe(390);
   await page.getByRole("button", { name: "Create a new container" }).click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("New box");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save container", exact: true }).click();
   await expect(page.getByRole("button", { name: "Open New box", exact: true })).toBeVisible();
 
   await page.evaluate(() => localStorage.setItem("haven-inventory", JSON.stringify({
@@ -113,7 +113,7 @@ test("container picker excludes ancestors and supports empty lists and creating 
 test("item import honors the selected destination and failed saves can be retried", async ({ page }) => {
   const original = await seed(page);
   await page.getByRole("button", { name: "Add item", exact: true }).click();
-  await page.getByRole("combobox", { name: "Location", exact: true }).selectOption("shelf");
+  await page.locator('[data-place="shelf"]').click();
   await page.getByRole("button", { name: "Import existing item" }).click();
   await expect(page.locator("#editor .modal-description").first()).toContainText("Office / Shelf");
   await page.getByLabel("Choose item").selectOption("keys");

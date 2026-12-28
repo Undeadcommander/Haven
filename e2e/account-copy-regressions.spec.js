@@ -55,7 +55,7 @@ for (const change of ["sign out", "switch accounts", "edit inventory"]) {
       await expect(page.locator("[data-house-name]")).toHaveText("My home (device)");
       await page.getByRole("button", { name: "Add room", exact: true }).first().click();
       await page.getByRole("textbox", { name: "Name", exact: true }).fill("New room after copy");
-      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await page.getByRole("button", { name: "Save room", exact: true }).click();
     } else {
       await page.evaluate(async change => {
         await window.changeAuth(change === "sign out" ? null : { uid: "bob" });

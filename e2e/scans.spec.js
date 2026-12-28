@@ -43,11 +43,11 @@ test("dark mode persists and item transfer updates search and room contents", as
     .first()
     .click();
   await page.getByRole("textbox", { name: "Item name" }).fill("Camera");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save item", exact: true }).click();
   await page.getByRole("button", { name: "Haven home", exact: true }).click();
-  await page.locator(".dock [data-add-root]").click();
+  await page.locator(".page-add[data-add-root]").click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Office");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save room", exact: true }).click();
   await page.getByRole("button", { name: "Open Living room", exact: true }).click();
   await page.getByRole("button", { name: "Settings for Camera", exact: true }).click();
   await page.getByRole("combobox", { name: "Location", exact: true }).selectOption({ label: "Office" });
@@ -121,9 +121,9 @@ test("imported scan supports item and container markers, persistence, backup and
   const download = await downloadPromise;
   await download.saveAs("/tmp/haven-scans-backup.json");
   await page.getByRole("button", { name: "Haven home", exact: true }).click();
-  await page.locator(".dock [data-add-root]").click();
+  await page.locator(".page-add[data-add-root]").click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Workshop");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save room", exact: true }).click();
   await page.getByRole("button", { name: "Open Living room", exact: true }).click();
   await page.getByRole("button", { name: "Settings for Spare keys", exact: true }).click();
   await page.getByRole("combobox", { name: "Location", exact: true }).selectOption({ label: "Workshop" });

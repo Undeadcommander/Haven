@@ -79,7 +79,7 @@ try {
     await page.keyboard.press('Escape');
   }
   async function dialogCycle() {
-    await page.locator('[data-add-root]').first().click();
+    await page.locator('.page-add[data-add-root]').click();
     await page.evaluate(({ bytes, name, mime }) => { const input = document.querySelector('[data-image-upload]'), data = new DataTransfer(); data.items.add(new File([Uint8Array.from(atob(bytes), character => character.charCodeAt(0))], name, { type: mime })); input.files = data.files; input.dispatchEvent(new Event('change', { bubbles: true })); }, { bytes: photo.buffer.toString('base64'), name: photo.name, mime: photo.mimeType });
     await page.locator('[data-photo-editor]').waitFor();
     await page.getByRole('button', { name: 'Use photo', exact: true }).click();

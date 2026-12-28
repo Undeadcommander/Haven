@@ -1,4 +1,5 @@
 import { LAST_HOUSE_DELETE_MESSAGE } from "./houses.js";
+import { dropdownChevron } from "./ui.js";
 
 let nextSwitcherId = 0;
 const bindings = new WeakMap();
@@ -23,7 +24,7 @@ export function houseSwitcherMarkup({ houses, activeHouseId }) {
       <button class="house-switcher__trigger" type="button" data-house-toggle aria-expanded="false" aria-controls="${id}-panel" aria-label="Switch house. ${activeHouse ? "Current house: " : ""}${escapeHtml(name)}" title="${escapeHtml(name)}">
         <svg class="house-switcher__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 10 9-7 9 7v10H15v-7H9v7H3z"/></svg>
         <span class="house-switcher__name" data-house-name>${escapeHtml(name)}</span>
-        <svg class="house-switcher__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="house-switcher__chevron-down" d="m6 9 6 6 6-6"/><path class="house-switcher__chevron-up" d="m6 15 6-6 6 6"/></svg>
+        ${dropdownChevron}
       </button>
     </div>
     <div class="house-switcher__panel" id="${id}-panel" data-house-panel role="region" aria-label="Switch house" hidden>

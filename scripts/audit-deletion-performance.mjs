@@ -83,6 +83,8 @@ export async function action(page, action, argument) {
     if (action === 'submit') { submittedForm = editor().querySelector('form'); submittedForm.requestSubmit(); }
     if (action === 'cancel') editor().querySelector('.modal-actions [data-cancel]').click();
     const syncMs = performance.now() - start;
+    // The closing editor keeps its inert contents only for the fade-out.
+    if (action === 'cancel') await Promise.allSettled(editor().getAnimations().map(animation => animation.finished));
     while (submittedForm && editor().open && editor().querySelector('form') === submittedForm &&
       submittedForm.querySelector('[type=submit]')?.disabled && performance.now() - start < 10_000)
       await new Promise(resolve => setTimeout(resolve, 0));

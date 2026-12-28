@@ -96,7 +96,9 @@ test("The page stays put behind the Spaces menu, and a tap beside the menu close
   await hand.swipe(200, 200, -150);
   expect(await scrolled(page)).toBe(0);
   await expect(menu).toBeVisible();
-  await hand.press(200, 60);
+  // Spaces now opens below the top bar. Tap the clear margin beside it.
+  const panel = await menu.boundingBox();
+  await hand.press(panel.x / 2, panel.y + 35);
   await expect(menu).toBeHidden();
   await hand.swipe(200, 600, -350);
   await expect.poll(() => scrolled(page)).toBeGreaterThan(0);

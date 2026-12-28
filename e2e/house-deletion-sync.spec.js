@@ -304,9 +304,9 @@ for (const account of [false, true]) {
       expect(committed).toEqual(removeHouse(before, "my-home", { mode: "delete" }));
       await editor(first).getByRole("button", { name: "Cancel", exact: true }).click();
       await expect(first.locator("[data-house-name]")).toHaveText("Lake");
-      await first.locator(".dock [data-add-root]").click();
+      await first.locator(".page-add[data-add-root]").click();
       await editor(first).getByRole("textbox", { name: "Name", exact: true }).fill("After committed deletion");
-      await editor(first).getByRole("button", { name: "Save", exact: true }).click();
+      await editor(first).getByRole("button", { name: "Save room", exact: true }).click();
       await expect(editor(first)).toBeHidden();
       const newest = await stored(value);
       expect(newest.houses).toEqual(committed.houses);
@@ -339,9 +339,9 @@ test("an auth change while an account deletion waits for its lock preserves both
     expect(await stored(value)).toEqual(before);
     expect(await first.evaluate(() => localStorage.getItem("haven-inventory"))).toBe(guest);
     await expect(first.locator("[data-house-name]")).toHaveText("My home");
-    await first.locator(".dock [data-add-root]").click();
+    await first.locator(".page-add[data-add-root]").click();
     await editor(first).getByRole("textbox", { name: "Name", exact: true }).fill("Guest room");
-    await editor(first).getByRole("button", { name: "Save", exact: true }).click();
+    await editor(first).getByRole("button", { name: "Save room", exact: true }).click();
     await expect(first.getByRole("button", { name: "Open Guest room", exact: true })).toBeVisible();
     expect(await stored(value)).toEqual(before);
   } finally {

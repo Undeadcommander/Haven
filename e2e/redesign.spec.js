@@ -266,9 +266,9 @@ test("the slash shortcut and Tab close Spaces instead of leaving focus behind it
   await page.keyboard.press("/");
   await expect(spaces).toBeHidden();
   await expect(search(page)).toBeFocused();
-  await expect(page.locator("[data-pop-scrim]")).toBeHidden();
+  await expect(page.locator("[data-pop-toggle=spaces]")).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("button", { name: "Spaces", exact: true }).click();
-  await page.locator(".dock [data-home]").focus();
+  await page.locator("[data-pop-toggle=spaces]").focus();
   await expect(spaces).toBeVisible();
   await page.keyboard.press("Shift+Tab");
   await expect(spaces).toBeHidden();
@@ -597,7 +597,7 @@ test("a backup that was slow to read does not replace a form opened meanwhile", 
   await backupAction(page, "Restore a backup");
   await (await chooser).setFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(initialState())) });
   await expect.poll(() => page.evaluate(() => window.reading)).toBe(true);
-  await page.locator(".dock").getByRole("button", { name: "Add" }).click();
+  await page.locator(".page-add").click();
   const name = page.locator('#editor [name="name"]');
   await name.fill("Half typed");
   await page.evaluate(() => window.letItRead());
@@ -616,7 +616,7 @@ test("Cancel keeps the search after a layout was saved behind the form", async (
   await page.keyboard.press("ArrowRight");
   await expect.poll(() => page.evaluate(() => window.saves)).toBeGreaterThan(0);
   await search(page).fill("cable");
-  await page.locator(".dock").getByRole("button", { name: "Add" }).click();
+  await page.locator(".page-add").click();
   await page.evaluate(() => window.letSavesGo());
   await expect.poll(async () => Boolean((await saved(page)).locations.find(({ id }) => id === "garage").size)).toBe(true);
   await page.waitForTimeout(200);
@@ -641,7 +641,7 @@ test("a form sent while a layout is being saved is saved after it", async ({ pag
   await seed(page);
   await holdSaves(page);
   await resizeGarage(page);
-  await page.locator(".dock").getByRole("button", { name: "Add" }).click();
+  await page.locator(".page-add").click();
   await page.locator('#editor [name="name"]').fill("Attic");
   await page.locator('#editor [type="submit"]').click();
   await page.evaluate(() => window.letSavesGo());
@@ -688,7 +688,7 @@ test("the app opens where the browser blocks storage altogether", async ({ page 
   await page.goto("/");
   await expect(page.locator("[data-tile]").first()).toBeVisible();
   await expect(page.locator(".storage-warning")).toBeVisible();
-  await page.locator(".dock").getByRole("button", { name: "Add" }).click();
+  await page.locator(".page-add").click();
   await page.locator('#editor [name="name"]').fill("Attic");
   await page.locator('#editor [type="submit"]').click();
   await expect(page.locator("#editor [data-settings-error]")).toBeVisible();
@@ -697,7 +697,7 @@ test("the app opens where the browser blocks storage altogether", async ({ page 
 test("rooms can be added on plain HTTP, which has no crypto.randomUUID", async ({ page }) => {
   await page.addInitScript(() => { Object.defineProperty(Crypto.prototype, "randomUUID", { value: undefined }); });
   await seed(page);
-  await page.locator(".dock").getByRole("button", { name: "Add" }).click();
+  await page.locator(".page-add").click();
   await page.locator('#editor [name="name"]').fill("Attic");
   await page.locator('#editor [type="submit"]').click();
   await expect.poll(async () => (await saved(page)).locations.find(({ name }) => name === "Attic")?.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
@@ -709,7 +709,7 @@ test("Reset layout still happens when a form is sent while it waits", async ({ p
   await resizeGarage(page);
   await page.evaluate(() => { document.querySelector("[data-reset-sizes]").hidden = false; });
   await page.locator("[data-reset-sizes]").click();
-  await page.locator(".dock").getByRole("button", { name: "Add" }).click();
+  await page.locator(".page-add").click();
   await page.locator('#editor [name="name"]').fill("Attic");
   await page.locator('#editor [type="submit"]').click();
   await page.evaluate(() => window.letSavesGo());
@@ -733,7 +733,7 @@ test("a save that never ends does not hold up an inventory that arrives later", 
     localStorage.setItem("haven-inventory", JSON.stringify(next));
   });
   await expect(tile(page, "garage")).toContainText("Workshop");
-  await page.locator(".dock").getByRole("button", { name: "Add" }).click();
+  await page.locator(".page-add").click();
   await page.locator('#editor [name="name"]').fill("Attic");
   await page.locator('#editor [type="submit"]').click();
   await expect.poll(async () => (await saved(page)).locations.map(({ name }) => name)).toEqual(expect.arrayContaining(["Workshop", "Attic"]));
@@ -827,7 +827,7 @@ test("a save that ends late does not hold up another house, or disturb its own l
   await page.getByRole("button", { name: "Resize Den" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect.poll(async () => Boolean(await size(page, "den"))).toBe(true);
-  await page.locator(".dock").getByRole("button", { name: "Add" }).click();
+  await page.locator(".page-add").click();
   await page.locator('#editor [name="name"]').fill("Attic");
   await page.locator('#editor [type="submit"]').click();
   await expect(page.locator("#editor")).toBeHidden();
@@ -847,7 +847,7 @@ test("a save that fails late says nothing in another house", async ({ page }) =>
   await page.keyboard.press("ArrowRight");
   await page.goForward();
   await expect(tile(page, "den")).toBeVisible();
-  await page.locator(".dock").getByRole("button", { name: "Add" }).click();
+  await page.locator(".page-add").click();
   await page.evaluate(() => window.letSaveEnd());
   await page.waitForTimeout(400);
   await expect(page.locator("#editor")).toBeVisible();

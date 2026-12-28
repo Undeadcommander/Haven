@@ -1,5 +1,5 @@
 // Markup for each screen. These functions only read; main.js owns state and actions.
-import { icon, esc, plural } from "./ui.js";
+import { dropdownChevron, icon, esc, plural } from "./ui.js";
 import { locationImage, itemImage, imageOf } from "./location-images.js";
 import { filterContainers, filterItems, groupHasItems, groupRooms, itemGroups, searchRooms } from "./store.js";
 import { currentTheme, themes } from "./themes.js";
@@ -18,11 +18,16 @@ export function pinnedItems(state) {
   return new Set((state.markers || []).filter((marker) => marker.kind === "item").map((marker) => marker.targetId));
 }
 
-export function headerView({ inRoom, query, houseSwitcher }) {
+export function headerView({ inRoom, query, houseSwitcher, navigation }) {
   const theme = currentTheme();
   return `<header class="ribbon">
     <button class="brand" data-home aria-label="Haven home">${icon("home")}<span>haven<span class="brand-dot">.</span></span></button>
+    ${navigation}
     ${houseSwitcher}
+    <div class="pop-anchor space-anchor">
+      <button class="tool-button" data-pop-toggle="spaces" aria-expanded="false" aria-label="Spaces" title="Browse spaces">${icon("tree")}<span>Spaces</span>${dropdownChevron}</button>
+      <div class="spaces" data-pop="spaces" role="group" aria-label="Spaces" hidden><div class="spaces-head"><h2>Spaces</h2><button class="icon-button" data-add-root aria-label="Add a room" title="Add a room">${icon("plus")}</button></div><div data-tree=""></div></div>
+    </div>
     ${inRoom ? searchBox(query, "Find anything…", true) : ""}
     <div class="header-right">
       <div class="pop-anchor"><button class="tool-button" data-pop-toggle="backup" aria-expanded="false" aria-label="Backup and storage" title="Backup and storage">${icon("download")}</button>
@@ -345,18 +350,19 @@ export function isExpanded({ index, expanded, location }, entry, rootCount) {
     Boolean(location && entry.id !== location.id && index.contains(entry.id, location.id));
 }
 
-export function dockView({ state, index, view }) {
+export function pageAdd({ state, view }) {
   const add = { rooms: ["data-add-root", "Add room"], containers: ["data-add-container", "Add container"], items: ["data-add-item", "Add item"] }[view];
+  const [action, label] = state.locations.length ? add : ["data-add-root", "Add room"];
+  return `<button class="primary page-add" ${action}>${icon("plus")}<span>${label}</span></button>`;
+}
+
+export function dockView({ state, index, view }) {
   const containers = state.locations.length - (index.children.get(null)?.length || 0);
-  return `<div class="dock-scrim" data-pop-scrim hidden></div><div class="dock-wrap pop-anchor">
+  return `<div class="dock-wrap">
     <nav class="dock" aria-label="Main">
       <button data-home ${view === "rooms" ? 'aria-current="page"' : ""}>${icon("home")}<span>Rooms</span></button>
-      <button data-pop-toggle="spaces" aria-expanded="false">${icon("tree")}<span>Spaces</span></button>
       <button data-all-containers aria-label="All containers ${containers}" ${view === "containers" ? 'aria-current="page"' : ""}>${icon("folder")}<span>Containers</span></button>
       <button data-all aria-label="All items ${state.items.length}" ${view === "items" ? 'aria-current="page"' : ""}>${icon("box")}<span>Items</span></button>
-      <span class="dock-divider"></span>
-      ${view === "rooms" || state.locations.length ? `<button ${add[0]} aria-label="${add[1]}">${icon("plus")}<span>Add</span></button>` : `<button data-add-root aria-label="Add room">${icon("plus")}<span>Add</span></button>`}
     </nav>
-    <div class="spaces" data-pop="spaces" role="group" aria-label="Spaces" hidden><div class="spaces-head"><h2>Spaces</h2><button class="icon-button" data-add-root aria-label="Add a room" title="Add a room">${icon("plus")}</button></div><div data-tree=""></div></div>
   </div>`;
 }

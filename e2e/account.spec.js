@@ -43,7 +43,7 @@ test("changes waiting after a lost connection stay visible inside a room on phon
   await expect(status).toBeVisible();
   await page.getByRole("button", { name: "Add item", exact: true }).click();
   await page.getByRole("textbox", { name: "Item name" }).fill("Offline item");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save item", exact: true }).click();
   await expect(page.locator("#editor")).toBeHidden();
   await expect(status).toContainText("waiting to sync");
   await expect(status).toBeVisible();
@@ -136,7 +136,7 @@ test("Google account flow keeps guest data separate and copies it only on reques
     .first()
     .click();
   await page.getByRole("textbox", { name: "Item name" }).fill("Guest keys");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save item", exact: true }).click();
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Continue with Google" }),

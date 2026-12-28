@@ -1212,7 +1212,7 @@ test("a layout that is still being saved leaves a form that was opened meanwhile
   await page.mouse.up();
   await expect.poll(() => page.evaluate(() => window.saves)).toBeGreaterThan(0);
   const before = await savedSize(page, "room-1");
-  await page.locator(".dock").getByRole("button", { name: "Add" }).click();
+  await page.locator(".page-add").click();
   if (!await page.locator("#editor").isVisible()) await page.getByRole("button", { name: /room/i }).last().click();
   const name = page.locator('#editor [name="name"]');
   await name.fill("Attic");

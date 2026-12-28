@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { backupAction, openAllItems, pageWidth } from "./helpers.js";
 
 const save = async (page) => {
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: /^Save(?: room| item| container)?$/ }).click();
   await expect(page.locator("#editor")).toBeHidden();
 };
 const settings = (page) => page.getByRole("button", { name: "Settings for Spare keys", exact: true }).click();
@@ -14,7 +14,7 @@ test("item presets persist through editing and moving, with uploads and backups"
   await page.goto("/#room/living-room");
   await page.getByRole("button", { name: "Add item", exact: true }).first().click();
   await page.getByRole("textbox", { name: "Item name" }).fill("Spare keys");
-  await expect(page.locator('.image-options input[type="radio"]')).toHaveCount(19);
+  await expect(page.locator('.location-image-picker input[type="radio"]')).toHaveCount(19);
   await page.getByRole("radio", { name: "Keys", exact: true }).check();
   await save(page);
   await expect(page.locator(".item-symbol .item-art")).toBeVisible();
@@ -25,7 +25,7 @@ test("item presets persist through editing and moving, with uploads and backups"
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   expect((await saved(page)).items[0].image).toBe("keys");
   await settings(page);
-  await page.getByLabel("Upload your own image").setInputFiles(photo);
+  await page.locator("[data-image-upload]").setInputFiles(photo);
   await expect(page.locator("[data-image-status]")).toContainText("Photo ready");
   await expect(page.locator('input[name="color"]:enabled')).toHaveCount(0);
   await save(page);
@@ -51,7 +51,7 @@ test("item presets persist through editing and moving, with uploads and backups"
   await settings(page);
   expect(await pageWidth(page)).toBe(320);
   await expect(page.getByRole("radio", { name: "Your photo" })).toBeChecked();
-  await page.getByLabel("Upload your own image").setInputFiles({ name: "bad.png", mimeType: "image/png", buffer: Buffer.from("bad") });
+  await page.locator("[data-image-upload]").setInputFiles({ name: "bad.png", mimeType: "image/png", buffer: Buffer.from("bad") });
   await expect(page.locator("[data-image-status]")).toContainText("could not be read");
   await save(page);
   expect((await saved(page)).items[0].image).toBe(image);
@@ -67,7 +67,7 @@ test("a photo can be uploaded while creating an item", async ({ page }) => {
   await page.goto("/#room/living-room");
   await page.getByRole("button", { name: "Add item", exact: true }).first().click();
   await page.getByRole("textbox", { name: "Item name" }).fill("Spare keys");
-  await page.getByLabel("Upload your own image").setInputFiles(photo);
+  await page.locator("[data-image-upload]").setInputFiles(photo);
   await expect(page.locator("[data-image-status]")).toContainText("Photo ready");
   await expect(page.locator('input[name="color"]:enabled')).toHaveCount(0);
   await save(page);

@@ -95,7 +95,15 @@ export function bindImagePicker(dialog, initial, fallback, renderImage = locatio
   refreshColor();
   const refresh = () => {
     preview.innerHTML = renderImage(selected) || fallback;
-    picker.querySelector("[data-custom-choice]").hidden = !custom;
+    const option = picker.querySelector("[data-custom-choice]");
+    option.hidden = !custom;
+    if (custom && dialog.hasAttribute("data-entry")) {
+      const thumb = option.querySelector("img") || document.createElement("img");
+      thumb.className = "entry-thumb";
+      thumb.alt = "";
+      if (thumb.src !== custom) thumb.src = custom;
+      if (!thumb.isConnected) option.prepend(thumb);
+    }
     const isPhoto = !!selected?.startsWith("data:");
     adjust.hidden = !editor || !isPhoto;
     if (colorPicker) {
@@ -106,6 +114,7 @@ export function bindImagePicker(dialog, initial, fallback, renderImage = locatio
     picker.querySelectorAll('[name="image-choice"]').forEach((input) => { input.checked = input.value === choice; });
     submit.disabled = pending;
     note.hidden = !cropSession;
+    picker.dispatchEvent(new Event("pickerchange"));
   };
   const active = () => !disposed && picker.isConnected && dialog.open;
   const finishCrop = () => {
@@ -202,7 +211,7 @@ export function bindImagePicker(dialog, initial, fallback, renderImage = locatio
       if (active()) refresh();
     }
   };
-  dialog.addEventListener("close", () => {
+  picker.closest("form").addEventListener("dispose", () => {
     disposed = true;
     cropSession?.dispose();
     cropSession = cropOriginal = customSource = null;

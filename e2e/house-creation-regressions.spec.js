@@ -53,10 +53,10 @@ async function createHouse(page, name, keyboard = false) {
 }
 
 async function createLocation(page, name, room = false) {
-  if (room) await page.locator(".dock [data-add-root]").click();
+  if (room) await page.locator(".page-add[data-add-root]").click();
   else await addContainer(page);
   await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
-  await page.locator("#editor").getByRole("button", { name: "Save", exact: true }).click();
+  await page.locator("#editor").getByRole("button", { name: room ? "Save room" : "Save container", exact: true }).click();
   await page.getByRole("button", { name: "Open " + name, exact: true }).click();
   await expect(page.locator("h1")).toHaveText(name);
 }
@@ -64,7 +64,7 @@ async function createLocation(page, name, room = false) {
 async function createItem(page, name) {
   await page.getByRole("button", { name: "Add item", exact: true }).first().click();
   await page.getByRole("textbox", { name: "Item name" }).fill(name);
-  await page.locator("#editor").getByRole("button", { name: "Save", exact: true }).click();
+  await page.locator("#editor").getByRole("button", { name: "Save item", exact: true }).click();
   await expect(page.locator(".item-row").filter({ hasText: name })).toBeVisible();
 }
 
@@ -184,7 +184,7 @@ for (const metadata of ["baseAssets", "clean acknowledgment"]) {
     await page.getByRole("textbox", { name: "Name", exact: true }).fill("Immediate account room");
     const values = await writeSiblingAccount(page, metadata);
     expect(JSON.parse(values.newValue).inventory).toEqual(JSON.parse(values.oldValue).inventory);
-    await page.locator("#editor").getByRole("button", { name: "Save", exact: true }).click();
+    await page.locator("#editor").getByRole("button", { name: "Save room", exact: true }).click();
     await expect(page.locator("#editor")).toBeHidden();
     await expect(page.locator("[data-account-status]")).not.toContainText("changed in another tab");
     await page.getByRole("button", { name: "Open Immediate account room", exact: true }).click();
@@ -224,7 +224,7 @@ test("genuinely different sibling-tab inventory still blocks an open house inven
   await expect(page.locator("[data-account-status]")).toContainText(
     "This account changed in another tab. Reload this tab before editing further.",
   );
-  await page.locator("#editor").getByRole("button", { name: "Save", exact: true }).click();
+  await page.locator("#editor").getByRole("button", { name: "Save room", exact: true }).click();
   await expect(page.locator("#editor")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Must not overwrite sibling");
   expect(await page.evaluate(() => localStorage.getItem("haven-account:creation-user"))).toBe(values.newValue);
@@ -303,7 +303,7 @@ test("cancel and reopen forms before native close events are delivered", async (
       expect(reopened).toEqual({ sameDialog: true, open: true });
     }
     await page.getByRole("textbox", { name: "Name", exact: true }).fill("Room after " + method);
-    await page.locator("#editor").getByRole("button", { name: "Save", exact: true }).click();
+    await page.locator("#editor").getByRole("button", { name: "Save room", exact: true }).click();
     await expect(page.getByRole("button", { name: "Open Room after " + method, exact: true })).toBeVisible();
   }
   await expect(page.getByRole("button", { name: "Open Discarded room", exact: true })).toHaveCount(0);
@@ -326,7 +326,7 @@ test("house submit immediately opens another form before old dialog close events
   });
   expect(result).toEqual({ replaced: true, previousConnected: false, open: true, title: "Add a room" });
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Same task room");
-  await page.locator("#editor").getByRole("button", { name: "Save", exact: true }).click();
+  await page.locator("#editor").getByRole("button", { name: "Save room", exact: true }).click();
   await page.getByRole("button", { name: "Open Same task room", exact: true }).click();
   await createLocation(page, "Same task container");
   await createItem(page, "Same task item");

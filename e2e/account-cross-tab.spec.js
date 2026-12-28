@@ -262,10 +262,10 @@ async function createHouse(page, name) {
 }
 
 async function saveLocation(page, name, room = true) {
-  if (room) await page.locator(".dock [data-add-root]").click();
+  if (room) await page.locator(".page-add[data-add-root]").click();
   else await addContainer(page);
   await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
-  await page.locator("#editor").getByRole("button", { name: "Save", exact: true }).click();
+  await page.locator("#editor").getByRole("button", { name: room ? "Save room" : "Save container", exact: true }).click();
 }
 
 async function createLocation(page, name, room = true) {
@@ -278,7 +278,7 @@ async function createLocation(page, name, room = true) {
 async function createItem(page, name) {
   await page.getByRole("button", { name: "Add item", exact: true }).first().click();
   await page.getByRole("textbox", { name: "Item name" }).fill(name);
-  await page.locator("#editor").getByRole("button", { name: "Save", exact: true }).click();
+  await page.locator("#editor").getByRole("button", { name: "Save item", exact: true }).click();
   await expect(page.locator("#editor")).toBeHidden();
   await expect(page.locator(".item-row").filter({ hasText: name })).toBeVisible();
 }

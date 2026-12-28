@@ -25,7 +25,7 @@ for (const [width, height] of [[360, 740], [900, 800], [1440, 900]]) {
     release();
     await expect(page.getByRole("button", { name: "Open Kitchen", exact: true })).toBeVisible();
     await expect(page.locator(".start")).toHaveCount(0);
-    for (const [part, selector] of [["search", ".hero .search-wrap"], ["tiles", ".bento-canvas"], ["tiles i", ".room-card"], ["dock", ".dock"]]) {
+    for (const [part, selector] of [["search", ".search-wrap"], ["tiles", ".bento-canvas"], ["tiles i", ".room-card"], ["dock", ".dock"]]) {
       const real = await box(page, selector);
       for (const side of ["x", "y"]) expect(Math.abs(outline[part][side] - real[side]), `${part} ${side}`).toBeLessThanOrEqual(3);
     }
@@ -37,7 +37,7 @@ test("the loading outline uses the saved theme's page colour, also in a room", a
     const fresh = await page.context().newPage();
     const release = await open(fresh, "#room/r1", theme);
     await expect(fresh.locator(".start")).toHaveCSS("background-color", colour);
-    await expect(fresh.locator(".start-dock")).toBeHidden();
+    await expect(fresh.locator(".start-dock")).toBeVisible();
     release();
     await expect(fresh.getByRole("heading", { level: 1, name: "Garage" })).toBeVisible();
     await fresh.close();

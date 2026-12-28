@@ -13,7 +13,7 @@ test("nested inventory, exact-location search, persistence, editing and deletion
   for (const name of ["Cabinet", "Top drawer", "Blue box"]) {
     await page.getByRole("button", { name: "Add a container" }).click();
     await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Save container", exact: true }).click();
     await page
       .getByRole("button", { name: `Open ${name}`, exact: true })
       .click();
@@ -26,7 +26,7 @@ test("nested inventory, exact-location search, persistence, editing and deletion
   await page
     .getByRole("textbox", { name: "Where exactly?" })
     .fill("Inside the velvet pouch");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save item", exact: true }).click();
   await page
     .getByRole("button", { name: "My home", exact: true })
     .last()
@@ -72,7 +72,7 @@ test("mobile layout fits viewport and backup can be restored", async ({
   await page
     .getByRole("textbox", { name: "Name", exact: true })
     .fill("Kitchen");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save room", exact: true }).click();
   await expect(page.locator(".room-card")).toHaveCount(4);
   await page.screenshot({
     path: "test-results/mobile.png",

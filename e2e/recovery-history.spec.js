@@ -31,7 +31,7 @@ async function seed(page, raw, failRead = false) {
 async function attemptRoom(page) {
   await page.getByRole("button", { name: "Add room", exact: true }).first().click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Must not overwrite saved data");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save room", exact: true }).click();
   await expect(page.locator("#editor")).toBeVisible();
   await page.locator("#editor").getByRole("button", { name: "Cancel", exact: true }).click();
 }

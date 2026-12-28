@@ -14,6 +14,10 @@ import { closeRows, placeRooms, reorderRooms, resetRoomSizes, resizeRoom } from 
 import { setupAccount } from "./account.js";
 import { houseSwitcherMarkup, bindHouseSwitcher } from "./house-switcher.js";
 import "./house-switcher.css";
+import "./navigation.css";
+import "./add-entry.css";
+import { arrangeNavigation, createNavigation, placeSpaces } from "./navigation.js";
+import { layoutEntry } from "./add-entry.js";
 import { addHouse, renameHouse, removeHouse, withHouses, inventoryForHouse, replaceHouseInventory, MAX_HOUSE_NAME_LENGTH, LAST_HOUSE_DELETE_MESSAGE } from "./houses.js";
 import { pruneScanLinks, transferItem, transferContainer } from "./scan-data.js";
 import { removeItem, removeLocation } from "./inventory-delete.js";
@@ -27,7 +31,7 @@ import {
 import { initialState, validState, createIndex, descendants, searchInventory, filterItems, groupHasItems, itemGroups, inventoryColors } from "./store.js";
 import { icon, esc, focusWindow } from "./ui.js";
 import { applyTheme } from "./themes.js";
-import { ITEMS_PER_PAGE, containerList, containersView, dockView, fitTile, headerView, homeView, isExpanded, itemList, itemsInside, itemsView, pinnedItems, roomView, searchResult, treeView, updateTiles } from "./views.js";
+import { ITEMS_PER_PAGE, containerList, containersView, dockView, pageAdd, fitTile, headerView, homeView, isExpanded, itemList, itemsInside, itemsView, pinnedItems, roomView, searchResult, treeView, updateTiles } from "./views.js";
 const recoveryMessage = "Saved data could not be loaded. Editing is paused to protect it. Export the raw saved data, reload to retry, or restore a backup.";
 let guestSnapshot;
 let state = initialState(),
@@ -75,6 +79,8 @@ const visited = new Map();
 const newPageKey = () => `${Date.now()}-${Math.random()}`;
 let pageKey = newPageKey();
 const root = document.querySelector("#app");
+const navigation = createNavigation(root);
+let section = "rooms";
 const inventoryChanges = new EventTarget();
 let inventoryEpoch = 0;
 // Counts the times that the page went over to other data: of another house, account or tab.
@@ -90,6 +96,8 @@ function forgetSaves() {
 forgetSaves();
 // Ends what belongs to the inventory that is going away: its messages, and the saves that still wait.
 function leaveInventory() {
+  navigation.reset();
+  section = "rooms";
   // Messages may name things from it.
   document.querySelector("#toast.visible")?.classList.remove("visible");
   inventoryEpoch++;
@@ -267,6 +275,7 @@ function editHouse(houseId = null) {
 function navigate(id = null, itemId = null, { remember = true } = {}) {
   if (remember) leavePage();
   matchLimits.clear();
+  const restoreY = navigation.revealScroll(current, id, index);
   current = id;
   highlight = itemId;
   query = "";
@@ -274,7 +283,7 @@ function navigate(id = null, itemId = null, { remember = true } = {}) {
   tileFilter = "all";
   itemPage = itemId ? pageOf(itemId) : 0;
   pushPage(id ? `#room/${encodeURIComponent(id)}` : "#");
-  render();
+  render(itemId ? undefined : restoreY);
   if (itemId)
     requestAnimationFrame(() =>
       document
@@ -282,7 +291,6 @@ function navigate(id = null, itemId = null, { remember = true } = {}) {
         ?.scrollIntoView({ block: "center",
           behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }),
     );
-  else window.scrollTo(0, 0);
 }
 // The items behind the current page numbers, in the order they are shown.
 function listedItems() {
@@ -315,7 +323,7 @@ function viewContext() {
     pinned: pinnedItems(state),
   };
 }
-function render() {
+function render(restoreY) {
   cancelDrag();
   board.cancel();
   unbindHouseSwitcher();
@@ -331,12 +339,17 @@ function render() {
   if (itemGroups[tileFilter] ? !groupHasItems(state, index, tileFilter)
     : tileFilter === "scan" && !(index.children.get(null) || []).some((room) => index.scanByLocation.has(room.id))) tileFilter = "all";
   const ctx = viewContext(), { location } = ctx;
+  const previous = navigation.before({current, index, view, roomMode, itemPage, activeHouseId, highlight});
+  if (!location) section = view;
+  else if (location.parentId === null || section !== "containers") section = "rooms";
   const warning = storageIssue ? `<div class="warning storage-warning"><span>${esc(storageIssue)}</span><span class="warning-actions"><button class="secondary" data-export>Export raw data</button><button class="secondary" data-import>Restore backup</button></span></div>` : "";
   const page = location ? roomView(ctx) : view === "containers" ? containersView(ctx) : view === "items" ? itemsView(ctx) : homeView(ctx);
   const message = root.querySelector("#toast.visible");
-  root.innerHTML = `<div class="shell ${location ? "in-room" : ""}">${headerView({ inRoom: Boolean(location), query, houseSwitcher: houseSwitcherMarkup({ houses: inventory.houses, activeHouseId }) })}<div data-account-status hidden></div><main ${location ? `class="studio ${location.color}"` : ""}>${warning}${page}</main>${location ? "" : dockView(ctx)}</div><div id="toast" role="status"></div><dialog id="editor"></dialog>`;
+  root.innerHTML = `<div class="shell ${location ? "in-room" : ""}">${headerView({ navigation: dockView({ ...ctx, view: section }), inRoom: Boolean(location), query, houseSwitcher: houseSwitcherMarkup({ houses: inventory.houses, activeHouseId }) })}<div data-account-status hidden></div><main ${location ? `class="studio ${location.color}"` : ""}>${warning}${page}</main></div><div id="toast" role="status"></div><dialog id="editor"></dialog>`;
   // A message stays for its full time, even if the page changes under it.
   if (message) root.querySelector("#toast").replaceWith(message);
+  if (!location) root.querySelector(".hero").insertAdjacentHTML("beforeend", pageAdd(ctx));
+  arrangeNavigation(root);
   unbindHouseSwitcher = bindHouseSwitcher({
     root, houses: inventory.houses, activeHouseId, onSelect: selectHouse,
     onAdd: () => editHouse(), onRename: () => editHouse(activeHouseId),
@@ -352,7 +365,19 @@ function render() {
   // On a page without the board, this takes back the height that the board gave the page.
   board.layout();
   showCurrent();
+  if (typeof restoreY === "number") window.scrollTo(0, restoreY);
+  navigation.after(previous);
 }
+matchMedia("(max-width:760px)").addEventListener("change", () => {
+  closePop();
+  navigation.interrupt();
+  arrangeNavigation(root);
+  board.layout();
+  showCurrent();
+});
+window.addEventListener("scroll", () => {
+  if (openPop?.panel.dataset.pop === "spaces" && !root.classList.contains("inventory-dragging")) closePop();
+}, { passive: true });
 // Scrolls the chip rows and the path to the space that is open.
 function showCurrent() {
   root.querySelectorAll('.chip-row [aria-current="true"]').forEach((chip) => {
@@ -426,13 +451,13 @@ function closePop(restoreFocus = false) {
   openPop = null;
   panel.hidden = true;
   toggle.setAttribute("aria-expanded", "false");
-  root.querySelectorAll("[data-pop-scrim]").forEach((scrim) => { scrim.hidden = true; });
   if (restoreFocus && toggle.isConnected) toggle.focus();
 }
-// Menus that drop down scroll inside short windows. Spaces opens upward.
+// Menus that drop down scroll inside short windows.
 function fitPop() {
   const panel = openPop?.panel;
-  if (panel && panel.dataset.pop !== "spaces") panel.style.maxHeight = `${Math.max(140, innerHeight - panel.getBoundingClientRect().top - 10)}px`;
+  if (panel?.dataset.pop === "spaces") return placeSpaces(panel, openPop.toggle);
+  if (panel) panel.style.maxHeight = `${Math.max(140, innerHeight - panel.getBoundingClientRect().top - 10)}px`;
 }
 function togglePop(toggle, moveFocus = true) {
   const name = toggle.dataset.popToggle, wasOpen = openPop?.toggle === toggle;
@@ -441,7 +466,6 @@ function togglePop(toggle, moveFocus = true) {
   const panel = root.querySelector(`[data-pop="${name}"]`);
   if (name === "spaces") {
     panel.querySelector("[data-tree]").innerHTML = treeView(viewContext());
-    root.querySelector("[data-pop-scrim]").hidden = false;
   }
   panel.hidden = false;
   toggle.setAttribute("aria-expanded", "true");
@@ -465,6 +489,8 @@ function toggleBranch(button) {
   toggle.focus();
 }
 function setTheme(theme) {
+  document.documentElement.classList.add("changing");
+  setTimeout(() => document.documentElement.classList.remove("changing"), 220);
   applyTheme(theme);
   let saved = true;
   try {
@@ -488,7 +514,7 @@ function setRoomMode(mode) {
 function changePage(button) {
   itemPage = Number(button.dataset.itemPage);
   if (current) render();
-  else updateList();
+  else { updateList(); navigation.listMotion(); }
   const section = root.querySelector(".items-section");
   // From here, Tab goes to the first item rather than on from the end of the list.
   section.tabIndex = -1;
@@ -533,10 +559,12 @@ const actions = {
     showMatches();
   },
   containerRoom(id) {
+    if ((id || null) === containerRoom) return;
     containerRoom = id || null;
     root.querySelectorAll("[data-container-room]").forEach((button) =>
       button.setAttribute("aria-pressed", String(button.dataset.containerRoom === id)));
     updateList();
+    navigation.listMotion();
   },
   roomMode: (mode) => setRoomMode(mode),
   setTheme: (theme) => setTheme(theme),
@@ -558,6 +586,9 @@ root.addEventListener("click", (event) => {
   // Dialogs and the house switcher handle their own buttons.
   if (event.target.closest("dialog, [data-house-switcher]")) return;
   const button = event.target.closest("button");
+  // Within a space, the highlighted tab still leads back to its top-level list.
+  if (!current && button?.matches('.dock [aria-current="page"]') && root.querySelector(".dock-pill")) return;
+  if (button?.matches('.container-chips [aria-current="true"]') && root.querySelector(".reveal-edge")) return;
   if (!button) {
     const tile = event.target.closest("[data-tile]");
     if (tile) navigate(tile.dataset.tile);
@@ -574,11 +605,14 @@ function clearClosedEditor(event) {
     // Native form bookkeeping can retain a detached form. Empty it first so
     // its destination options and photo controls are released as well.
     dialog.querySelectorAll("form").forEach((form) => {
+      form.dispatchEvent(new Event("dispose"));
       form.onsubmit = null;
       form.querySelectorAll("select").forEach((select) => select.replaceChildren());
       form.replaceChildren();
     });
     dialog.replaceChildren();
+    dialog.oncancel = dialog.onclose = null;
+    delete dialog.close;
   }
 }
 function editorOwner(dialog) {
@@ -597,11 +631,20 @@ function modal(title, description, fields, onSubmit, label = "Save", { destructi
   // Native select bookkeeping can retain a closed form's option descendants.
   // Empty choices before native close, including auth and house-switch closes.
   const nativeClose = HTMLDialogElement.prototype.close;
-  d.close = (...args) => { releaseEditorChoices(d); nativeClose.apply(d, args); };
+  d.close = (...args) => {
+    releaseEditorChoices(d);
+    nativeClose.apply(d, args);
+    // The fading form stays painted briefly after focus returns to the page.
+    form.setAttribute("aria-hidden", "true");
+  };
+  delete d.dataset.entry;
+  delete d.dataset.places;
+  delete d.dataset.pane;
   d.classList.toggle("delete-dialog", destructive);
   d.setAttribute("aria-labelledby", "editor-title");
   d.setAttribute("aria-describedby", "editor-description");
   d.querySelectorAll("form").forEach((form) => {
+    form.dispatchEvent(new Event("dispose"));
     form.onsubmit = null;
     form.querySelectorAll("select").forEach((select) => select.replaceChildren());
     form.replaceChildren();
@@ -617,6 +660,13 @@ function modal(title, description, fields, onSubmit, label = "Save", { destructi
   };
   d.querySelectorAll("[data-cancel]").forEach((button) => { button.onclick = cancel; });
   d.oncancel = (event) => {
+    // Dismissing a file picker also fires a bubbling cancel event.
+    if (event.target !== d) return;
+    if (d.dataset.pane) {
+      event.preventDefault();
+      form.querySelector(".phone-back").click();
+      return;
+    }
     releaseEditorChoices(d);
     queueMicrotask(() => {
       if (!event.defaultPrevented && !d.open && inventoryEpoch !== openedVersion) route();
@@ -649,7 +699,17 @@ function modal(title, description, fields, onSubmit, label = "Save", { destructi
   };
   // Closed forms can retain parsed backups and decoded photo editor images
   // through their handlers until the next navigation or modal is opened.
-  d.onclose = clearClosedEditor;
+  d.onclose = (event) => {
+    if (d.open) return;
+    const fade = d.getAnimations().find((a) => a.transitionProperty === "opacity");
+    if (!fade) return clearClosedEditor(event);
+    form.inert = true;
+    form.setAttribute("aria-hidden", "true");
+    const dispose = () => {
+      if (form.parentNode === d) clearClosedEditor({ currentTarget: d });
+    };
+    fade.finished.then(dispose, dispose);
+  };
   d.showModal();
   if (destructive) d.querySelector(".modal-actions [data-cancel]").focus({ preventScroll: true });
   else focusWindow(d);
@@ -756,8 +816,7 @@ function importExisting(kind, destination) {
   dialog.querySelector("[data-create-new]").onclick = () => {
     if (isContainer) editLocation(null, destination);
     else {
-      editItem();
-      dialog.querySelector('[name="location"]').value = destination;
+      editItem(null, destination);
     }
   };
 }
@@ -778,6 +837,10 @@ function editLocation(l, parent, chooseParent = false) {
       if (!name) return;
       let next = state, image;
       const parentId = !l && !chooseParent ? parent : isRoom ? null : chosenPlace(data.get("parent"), l?.parentId, index.byId.get(l?.id)?.parentId);
+      if (!isRoom && !index.byId.has(parentId)) {
+        showSettingsError(d, "Choose a valid location before saving.");
+        return;
+      }
       try {
         image = getImage();
         if (l && !isRoom) next = transferContainer(state, l.id, parentId);
@@ -815,14 +878,15 @@ function editLocation(l, parent, chooseParent = false) {
     isRoom ? defaultRoomArt() : `<div class="container-art">${icon("folder")}</div>`, locationImage, isRoom ? "living" : null);
   if (l) addDeleteOption(isRoom ? "room" : "container", () => deleteLocation(l.id));
   if (!l && !isRoom && !chooseParent) addImportOption("container", parent);
+  if (!l) layoutEntry(root.querySelector("#editor"), isRoom ? "room" : "container", index, viewContext().houseName, parent);
 }
-function editItem(item) {
+function editItem(item, destination = current, repeat = false) {
   const pinned = item && state.markers?.some((marker) => marker.kind === "item" && marker.targetId === item.id);
   let getImage;
   modal(
     item ? "Edit item" : "Add an item",
     "A little detail now makes it easy to find later.",
-    `<label>Item name<input name="name" required maxlength="150" placeholder="e.g. Spare keys" value="${esc(item?.name || "")}"></label><label>Description <span>optional · Where exactly?</span><textarea name="notes" maxlength="1000" placeholder="e.g. In the small blue box, behind the books">${esc(item?.notes || "")}</textarea></label><label>Location<select name="location">${state.locations.map((l) => `<option value="${esc(l.id)}" ${l.id === (item?.locationId || current) ? "selected" : ""}>${esc(index.path(l.id))}</option>`).join("")}</select></label>${pinned ? '<p class="warning" data-pin-note hidden>Moving this item clears its pin from the 3D scan, so you can mark its new spot.</p>' : ""}${colorFields(item?.color)}${imageFields("item")}<p class="warning" data-settings-error role="alert" hidden></p>`,
+    `<label>Item name<input name="name" required maxlength="150" placeholder="e.g. Spare keys" value="${esc(item?.name || "")}"></label><label>Description <span>optional · Where exactly?</span><textarea name="notes" maxlength="1000" placeholder="e.g. In the small blue box, behind the books">${esc(item?.notes || "")}</textarea></label><label>Location<select name="location">${state.locations.map((l) => `<option value="${esc(l.id)}" ${l.id === (item?.locationId || destination) ? "selected" : ""}>${esc(index.path(l.id))}</option>`).join("")}</select></label>${pinned ? '<p class="warning" data-pin-note hidden>Moving this item clears its pin from the 3D scan, so you can mark its new spot.</p>' : ""}${colorFields(item?.color)}${imageFields("item")}<p class="warning" data-settings-error role="alert" hidden></p>`,
     async (data, d, ownsEditor) => {
       const name = data.get("name").trim();
       if (!name) return;
@@ -833,6 +897,10 @@ function editItem(item) {
         locationId: chosenPlace(data.get("location"), item?.locationId, index.itemById.get(item?.id)?.locationId),
         color: d.querySelector('input[name="color"]:checked')?.value || "sage",
       };
+      if (!index.byId.has(entry.locationId)) {
+        showSettingsError(d, "Choose a valid location before saving.");
+        return;
+      }
       let next;
       try {
         Object.assign(entry, savedImage(getImage()));
@@ -854,6 +922,7 @@ function editItem(item) {
         if (listedItems().some((saved) => saved.id === entry.id)) itemPage = pageOf(entry.id);
         render();
         toast("Item saved. Right where it belongs.");
+        if (!item && data.has("add-next")) editItem(null, entry.locationId, true);
       } else {
         showSettingsError(d, `Could not save your changes. ${saveFailure}`);
       }
@@ -865,7 +934,10 @@ function editItem(item) {
     document.querySelector("#editor [data-pin-note]").hidden = event.target.value === item.locationId;
   };
   if (item) addDeleteOption("item", () => deleteItem(item.id));
-  if (!item) addImportOption("item", current);
+  if (!item) {
+    addImportOption("item", destination);
+    layoutEntry(root.querySelector("#editor"), "item", index, viewContext().houseName, null, repeat);
+  }
 }
 function confirmDelete(title, description, fn, label = "Delete") {
   const version = inventoryEpoch;

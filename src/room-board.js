@@ -132,7 +132,8 @@ export function setupRoomBoard(root, { getRooms, fitTile, onOrder, onPlace, onSi
     getRest: (key) => restOf(typeof key === "string" ? key : lifted?.id) });
 
   // Puts each tile in its cells and gives it the shape that fits there.
-  const spaceOf = (bento) => ({ width: bento.clientWidth, height: innerHeight - (bento.getBoundingClientRect().top + scrollY) - dockSpace });
+  // The inline header takes 16px more than the original top strip. Preserve the board row thresholds.
+  const spaceOf = (bento) => ({ width: bento.clientWidth, height: innerHeight - (bento.getBoundingClientRect().top + scrollY) - (innerWidth > 760 ? dockSpace - 16 : dockSpace) });
   // `known` holds what the tiles of a copy were given before, as only changes cost time.
   function placeTiles(bento, tiles, rooms, { width, height } = spaceOf(bento), known = null) {
     const columns = boardColumns(width);

@@ -117,12 +117,12 @@ test("legacy inventory stays intact while users create and switch isolated house
   await expect(page.getByRole("button", { name: "Add your first room", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add room", exact: true }).first().click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Cabin");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save room", exact: true }).click();
   await page.getByRole("button", { name: "Open Cabin", exact: true }).click();
   await page.getByRole("button", { name: "Add item", exact: true }).first().click();
   await expect(page.locator('select[name="location"] option')).toHaveText(["Cabin"]);
   await page.getByRole("textbox", { name: "Item name" }).fill("Lake paddle");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save item", exact: true }).click();
 
   await chooseHouse(page, "My home");
   await expect(page.locator("h1")).toHaveText("My home");
@@ -167,9 +167,10 @@ test("large house collections are searchable, keyboard accessible, and fit narro
       const roomSwitcher = await page.locator("[data-house-switcher]").boundingBox();
       const roomAccount = await page.locator(".header-right").boundingBox();
       expect(search.width).toBeGreaterThan(120);
-      expect(roomSwitcher.x + roomSwitcher.width).toBeLessThanOrEqual(search.x);
-      expect(search.x + search.width).toBeLessThanOrEqual(roomAccount.x);
+      expect(search.x + search.width).toBeLessThanOrEqual(roomSwitcher.x);
+      expect(roomSwitcher.x + roomSwitcher.width).toBeLessThanOrEqual(roomAccount.x);
       await page.evaluate(() => { location.hash = ""; });
+      await expect(page.locator(".hero")).toBeVisible();
       await expect(page.locator(".dock")).toBeVisible();
     }
     await page.locator("[data-house-toggle]").click();

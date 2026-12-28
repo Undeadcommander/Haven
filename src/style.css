@@ -39,7 +39,6 @@ h1, h2, h3, p { margin: 0; }
   ::-webkit-scrollbar-thumb:active { border-width: 3px; background-color: var(--accent); }
   /* A dimmed page dims the strip its scrollbar sits in too. */
   html:has(dialog[open]) { background: color-mix(in srgb, rgb(10 18 14) 50%, var(--page)); }
-  html:has(.dock-scrim:not([hidden])) { background: color-mix(in srgb, rgb(12 22 17) 24%, var(--page)); }
   /* Clear of the rounded corners. */
   :is(dialog, .popover, .search-results, .spaces, .house-switcher__panel)::-webkit-scrollbar-track { margin-block: 12px; }
 }
@@ -200,7 +199,7 @@ h1, h2, h3, p { margin: 0; }
 .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 14px; }
 .hero > div:first-child { min-width: 0; }
 .hero > .filter-row { flex: 1; min-width: 0; margin: 0; min-height: 42px; }
-h1 { font-family: var(--serif); font-size: 42px; font-weight: 400; line-height: 1.05; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+h1, .transition-title { font-family: var(--serif); font-size: 42px; font-weight: 400; line-height: 1.05; letter-spacing: -0.015em; overflow-wrap: anywhere; }
 .hero-counts { margin-top: 6px; font-size: 13px; color: var(--muted-ink); }
 .filter-row { display: flex; align-items: center; gap: 6px 12px; margin-bottom: 12px; min-height: 36px; }
 .filter-row > .chip-row { min-width: 0; }
@@ -502,8 +501,6 @@ button.scan-badge:hover { background: var(--accent-hover); }
 .dock button { display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 15px; border-radius: 99px; font-size: 13px; font-weight: 500; color: var(--muted-ink); white-space: nowrap; }
 .dock button:hover, .dock button[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
 .dock button[aria-current="page"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
-.dock-divider { width: 1px; height: 22px; margin: 0 3px; background: var(--line); }
-.dock-scrim { position: fixed; inset: 0; z-index: 39; background: rgb(12 22 17 / 0.24); }
 .spaces { bottom: calc(100% + 12px); left: 50%; width: min(350px, calc(100vw - 20px)); max-height: min(520px, calc(100dvh - 130px)); overflow-y: auto; overscroll-behavior: contain; padding: 12px; transform: translateX(-50%); }
 .spaces-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 6px 8px; }
 .spaces-head h2 { font-size: 14px; font-weight: 600; }
@@ -554,7 +551,7 @@ button.scan-badge:hover { background: var(--accent-hover); }
   .hero, .hero:has(> .filter-row) { flex-flow: column; align-items: stretch; }
   .hero > .search-wrap, .hero > .filter-row { flex: none; }
   .search-wrap > input { font-size: 16px; }
-  h1 { font-size: 34px; }
+  h1, .transition-title { font-size: 34px; }
   .filter-row { flex-direction: column; align-items: stretch; }
   .filter-row > .chip-row { margin: -5px -12px; padding: 5px 12px; }
   .bento-canvas { margin: 0 -4px; padding: 8px; }

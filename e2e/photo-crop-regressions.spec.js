@@ -17,7 +17,7 @@ async function uploadPhoto(page, width, height) {
     context.fillRect(0, height / 2, width, height / 2);
     return canvas.toDataURL("image/png").split(",")[1];
   }, [width, height]);
-  await page.getByLabel("Upload your own image").setInputFiles({
+  await page.locator("[data-image-upload]").setInputFiles({
     name: "crop.png", mimeType: "image/png", buffer: Buffer.from(base64, "base64"),
   });
   await expect(page.locator("[data-photo-editor]")).toBeVisible();

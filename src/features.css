@@ -59,7 +59,7 @@ legend { margin-bottom: 9px; padding: 0; font-size: 13px; font-weight: 500; }
 .modal-actions > .actions-note { flex-basis: 100%; font-size: 12px; text-align: right; color: var(--muted-ink); }
 /* The page behind an open window or menu stays where it was. */
 @media (pointer: coarse) {
-  html:has(dialog[open]), html:has(.dock-scrim:not([hidden])) { overflow: hidden; }
+  html:has(dialog[open]), html:has(.spaces:not([hidden])) { overflow: hidden; }
 }
 .modal-actions button:disabled {
   opacity: 0.5;

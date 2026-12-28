@@ -4,7 +4,7 @@ import { addContainer, backupAction, setTheme, pageWidth } from "./helpers.js";
 
 const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("haven-inventory")));
 const save = async (page) => {
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: /^Save(?: room| item| container)?$/ }).click();
   await expect(page.locator("#editor")).toBeHidden();
 };
 const settings = (page, name) => page.getByRole("button", { name: `Settings for ${name}`, exact: true }).click();
@@ -19,11 +19,18 @@ async function artworkColors(page) {
       const style = getComputedStyle(element);
       return { color: style.color, background: style.backgroundColor };
     };
-    const swatch = picker.closest("form").querySelector('input[name="color"]:checked').closest("label");
+    const form = picker.closest("form");
+    const swatch = form.querySelector('input[name="color"]:checked').closest("label");
+    const wash = swatch.appendChild(document.createElement("i"));
+    wash.style.backgroundColor = "var(--wash)";
     return {
-      expected: { color: getComputedStyle(swatch.querySelector("span")).color, background: getComputedStyle(swatch).backgroundColor },
-      preview: palette(picker.querySelector("[data-image-preview]")),
-      choices: [...picker.querySelectorAll(".image-option:has(.room-art)")].map(palette),
+      expected: { color: getComputedStyle(swatch.querySelector("span")).color, background: getComputedStyle(wash).backgroundColor },
+      preview: palette(form.querySelector("[data-image-preview]")),
+      choices: [...picker.querySelectorAll(".image-option:has(.room-art)")].map((choice) => {
+        const probe = choice.appendChild(document.createElement("i"));
+        probe.style.backgroundColor = "var(--wash)";
+        return palette(probe);
+      }),
     };
   });
   expect(colors.preview).toEqual(colors.expected);
@@ -100,7 +107,7 @@ test("uploads persist, invalid files preserve the photo, and the living room pre
   await page.goto("/");
   await settings(page, "Living room");
   await page.getByRole("radio", { name: "lavender", exact: true }).check();
-  await page.getByLabel("Upload your own image").setInputFiles(photo);
+  await page.locator("[data-image-upload]").setInputFiles(photo);
   await expect(page.locator("[data-photo-editor]")).toBeVisible();
   await page.locator("[data-photo-editor]").screenshot({ path: "test-results/photo-crop-desktop.png" });
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
@@ -124,7 +131,7 @@ test("uploads persist, invalid files preserve the photo, and the living room pre
   await expect(page.getByRole("radio", { name: "Your photo" })).toBeChecked();
   await expect(page.getByRole("radio", { name: "lavender", exact: true })).toBeChecked();
   await expect(page.locator('input[name="color"]:enabled')).toHaveCount(0);
-  await page.getByLabel("Upload your own image").setInputFiles({ name: "broken.png", mimeType: "image/png", buffer: Buffer.from("bad image") });
+  await page.locator("[data-image-upload]").setInputFiles({ name: "broken.png", mimeType: "image/png", buffer: Buffer.from("bad image") });
   await expect(page.locator("[data-image-status]")).toContainText("could not be read");
   await save(page);
   expect((await saved(page)).locations[0].image).toBe(image);
@@ -142,9 +149,9 @@ test("a custom photo can be uploaded when creating a container", async ({ page }
   await page.goto("/#room/living-room");
   await page.getByRole("button", { name: "Add a container" }).click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Photo box");
-  await page.getByLabel("Upload your own image").setInputFiles(photo);
+  await page.locator("[data-image-upload]").setInputFiles(photo);
   await expect(page.locator("[data-photo-editor]")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save container", exact: true })).toBeDisabled();
   await expect(page.locator('input[name="color"]:enabled')).toHaveCount(0);
   await page.getByRole("button", { name: "Use photo", exact: true }).click();
   await expect(page.locator("[data-image-status]")).toContainText("Photo ready");
@@ -205,7 +212,7 @@ async function photoPixels(page, source) {
 test("all eight crop handles resize their edges, support the keyboard, and save a freeform crop", async ({ page }) => {
   await page.goto("/");
   await settings(page, "Living room");
-  await page.getByLabel("Upload your own image").setInputFiles(await patternedPhoto(page));
+  await page.locator("[data-image-upload]").setInputFiles(await patternedPhoto(page));
   for (const handle of ["nw", "n", "ne", "e", "se", "s", "sw", "w"]) {
     await page.getByRole("button", { name: "Reset crop", exact: true }).click();
     await dragCrop(page, handle, handle.includes("w") ? .1 : -.1, handle.includes("n") ? .1 : -.1);
@@ -243,7 +250,7 @@ test.describe("touch cropping", () => {
       canvas.getContext("2d").fillRect(0, 0, 800, 1600);
       return canvas.toDataURL("image/png").split(",")[1];
     });
-    await page.getByLabel("Upload your own image").setInputFiles({ name: "portrait.png", mimeType: "image/png", buffer: Buffer.from(base64, "base64") });
+    await page.locator("[data-image-upload]").setInputFiles({ name: "portrait.png", mimeType: "image/png", buffer: Buffer.from(base64, "base64") });
     const handle = page.getByRole("button", { name: "Resize bottom right corner", exact: true });
     await handle.scrollIntoViewIfNeeded();
     const bounds = await handle.boundingBox();
@@ -279,11 +286,13 @@ for (const kind of ["room", "container"]) {
     else await addContainer(page);
     const name = `Cropped ${kind}`;
     await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
+    await page.getByRole("button", { name: "Artwork", exact: true }).click();
     await page.getByRole("radio", { name: "rose", exact: true }).check();
     const file = await patternedPhoto(page);
-    await page.getByLabel("Upload your own image").setInputFiles(file);
+    await page.locator("[data-image-upload]").setInputFiles(file);
     await expect(page.locator("[data-photo-editor]")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+    await expect(page.locator("#editor [type=submit]")).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Done", exact: true })).toBeDisabled();
     expect(await pageWidth(page)).toBe(320);
     const canvas = page.locator("[data-photo-canvas]");
     const bounds = await canvas.boundingBox();
@@ -295,9 +304,10 @@ for (const kind of ["room", "container"]) {
     expect(await cropRect(page)).toEqual({ left: 0, top: 0, width: 100, height: 100 });
     await page.getByRole("button", { name: "Cancel crop", exact: true }).click();
     await expect(page.locator('input[name="color"]:enabled')).toHaveCount(7);
-    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+    await expect(page.locator("#editor [type=submit]")).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Done", exact: true })).toBeEnabled();
     await expect(page.locator("[data-image-preview] img")).toHaveCount(0);
-    await page.getByLabel("Upload your own image").setInputFiles(file);
+    await page.locator("[data-image-upload]").setInputFiles(file);
     await expect(canvas).toBeVisible();
     await dragCrop(page, "nw", .5, .5);
     await dragCrop(page, "move", 0, -.5);
@@ -327,6 +337,7 @@ for (const kind of ["room", "container"]) {
     await dragCrop(page, "move", 0, .5);
     await page.getByRole("button", { name: "Cancel crop", exact: true }).click();
     await expect(page.locator("[data-image-preview] img")).toHaveAttribute("src", image);
+    await page.getByRole("button", { name: "Done", exact: true }).click();
     await save(page);
     await page.reload();
     expect((await saved(page)).locations.find(l => l.name === name)).toMatchObject({ image, color: "rose" });
@@ -344,7 +355,7 @@ for (const kind of ["room", "container"]) {
     await page.reload();
     expect((await saved(page)).locations.find(l => l.name === name)).toMatchObject({ image: recropped, color: "rose" });
     await settings(page, name);
-    await page.getByLabel("Upload your own image").setInputFiles(file);
+    await page.locator("[data-image-upload]").setInputFiles(file);
     await expect(canvas).toBeVisible();
     await page.getByRole("button", { name: "Cancel crop", exact: true }).click();
     await expect(page.locator("[data-image-preview] img")).toHaveAttribute("src", recropped);

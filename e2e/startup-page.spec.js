@@ -131,7 +131,7 @@ const addItem = async (page, name) => {
   await page.getByRole("button", { name: "Add item", exact: true }).first().click();
   await page.getByRole("textbox", { name: "Item name" }).fill(name);
 };
-const saveForm = (page) => page.locator("#editor").getByRole("button", { name: "Save", exact: true }).click();
+const saveForm = (page) => page.locator("#editor").getByRole("button", { name: /^Save(?: room| item| container)?$/ }).click();
 const savedItems = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("haven-inventory")).items.map((item) => item.name));
 // What Firebase leaves behind for a user who is still signed in.
 const signedInBefore = (page) => page.addInitScript(() => localStorage.setItem("firebase:authUser:test:[DEFAULT]", "{}"));

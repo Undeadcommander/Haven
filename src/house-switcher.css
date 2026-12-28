@@ -52,8 +52,7 @@
   font-weight: 600;
 }
 
-.house-switcher__plus,
-.house-switcher__chevron {
+.house-switcher__plus {
   display: block;
   flex: 0 0 16px;
   width: 16px;
@@ -71,15 +70,6 @@
 
 .house-switcher__icon {
   display: none;
-}
-
-.house-switcher__chevron-up,
-.house-switcher__trigger[aria-expanded="true"] .house-switcher__chevron-down {
-  display: none;
-}
-
-.house-switcher__trigger[aria-expanded="true"] .house-switcher__chevron-up {
-  display: block;
 }
 
 .house-switcher__panel {

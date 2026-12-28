@@ -6,7 +6,7 @@ const images = {
   items: ["Keys", "Book", "Phone", "Laptop", "Headphones", "Camera", "Tools", "Clothing", "Shoes", "Documents", "Mug", "Cables", "Medicine", "Toys", "Food", "Stationery", "Bedding"],
 };
 const save = async (page) => {
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: /^Save(?: room| item| container)?$/ }).click();
   await expect(page.locator("#editor")).toBeHidden();
 };
 

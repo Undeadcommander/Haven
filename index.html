@@ -43,7 +43,7 @@ html { background: var(--start-page); }
 .start-head svg { left: 0; top: 8px; width: 21px; height: 21px; }
 .start-head b { left: 29px; top: 6px; line-height: 24px; letter-spacing: -0.04em; }
 .start-head i { top: 0; width: 36px; height: 36px; }
-.start-head i:nth-of-type(1) { left: 105px; width: 104px; }
+.start-head i:nth-of-type(1) { right: 260px; width: 104px; }
 .start-head i:nth-of-type(2) { right: 162px; }
 .start-head i:nth-of-type(3) { right: 101px; width: 53px; }
 .start-head i:nth-of-type(4) { right: 0; width: 93px; }
@@ -53,19 +53,44 @@ html { background: var(--start-page); }
 .start .start-chips { left: 263px; top: 97px; width: 300px; height: 32px; border-radius: 99px; }
 .start-tiles { inset: 148px var(--x) 94px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); grid-auto-rows: 235px; gap: 14px; padding: 13px; border-radius: 24px; box-shadow: inset 0 0 0 1px rgb(128 145 135 / 0.25); overflow: hidden; }
 .start-tiles i { position: static; border-radius: 20px; }
-.start .start-dock { left: calc(50% - 261px); bottom: 18px; width: 522px; height: 54px; border-radius: 99px; background: color-mix(in srgb, currentColor 12%, var(--start-page)); }
+.start .start-dock { left: 156px; top: 14px; width: 324px; height: 36px; border-radius: 7px; background: color-mix(in srgb, currentColor 12%, var(--start-page)); }
 .start .start-note { width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 [data-start="list"] .start-tiles { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 64px; gap: 8px; padding: 0; box-shadow: none; border-radius: 0; }
 [data-start="list"] .start-tiles i { border-radius: 12px; }
 [data-start="room"] .start-tiles { inset: 68px var(--x) 24px; padding: 90px 16px 16px; border-radius: 20px; }
 [data-start="room"] .start-title { left: 42px; top: 92px; }
-[data-start="room"] :is(.start-count, .start-search, .start-dock) { display: none; }
+[data-start="room"] .start-count { display: none; }
 html:not([data-start="home"]) .start-chips { display: none; }
-@media (max-width: 1040px) { .start .start-search { width: 320px; } .start .start-chips { left: var(--x); top: 148px; } [data-start="home"] .start-tiles { top: 196px; } }
+@media (min-width: 761px) {
+  .start .start-search { top: 14px; left: max(495px, calc(100% - 769px)); right: 469px; height: 36px; width: auto; border-radius: 9px; }
+  .start .start-title { top: 88px; }
+  .start .start-count { top: 134px; }
+  .start-tiles { top: 164px; }
+  .start .start-chips { top: 110px; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .start { --x: 16px; }
+  .start .start-dock { left: 129px; width: 294px; }
+  .start .start-search { left: 434px; right: 312px; }
+  .start-head i:nth-of-type(1) { right: 204px; width: 80px; }
+}
+@media (min-width: 761px) and (max-width: 1040px) {
+  .start .start-chips { left: var(--x); top: 164px; }
+  [data-start="home"] .start-tiles { top: 212px; }
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  .start-head b { display: none; }
+  .start .start-dock { left: 71px; }
+  .start .start-search { left: 371px; }
+}
+@media (min-width: 761px) and (max-width: 845px) {
+  .start .start-dock { left: 63px; width: 273px; }
+  .start .start-search { left: 342px; right: 293px; }
+}
 @media (max-width: 760px) {
   .start { --x: 12px; }
   .start-head { top: 12px; }
-  .start-head i:nth-of-type(1) { left: 97px; }
+  .start-head i:nth-of-type(1) { right: auto; left: 97px; }
   .start-head i:nth-of-type(2) { right: 84px; }
   .start-head i:nth-of-type(3) { right: 42px; width: 36px; }
   .start-head i:nth-of-type(4) { width: 36px; }
@@ -76,8 +101,8 @@ html:not([data-start="home"]) .start-chips { display: none; }
   .start-tiles { inset: 188px 8px -30px; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 380px; gap: 10px; padding: 9px; }
   [data-start="home"] .start-tiles { top: 238px; }
   [data-start="list"] .start-tiles { inset: 188px var(--x) -30px; }
-  .start .start-dock { left: calc(50% - 160px); width: 320px; height: 56px; }
-  [data-start="room"] .start-head { display: none; }
+  .start .start-dock { left: 50%; transform: translateX(-50%); top: auto; bottom: 12px; width: calc(clamp(72px, 23vw, 94px) * 3 + 16px); height: 56px; border-radius: 99px; }
+  [data-start="room"] :is(.start-head,.start-search) { display: none; }
   [data-start="room"] .start-tiles { inset: 0 0 -30px; padding: 116px 12px; border-radius: 0; box-shadow: none; }
   [data-start="room"] .start-title { left: 12px; top: 18px; }
 }

@@ -22,6 +22,40 @@ const record = (page, read, ms) => page.evaluate(({ read, ms }) => new Promise((
 }), { read, ms });
 const between = (values, low, high) => values.filter((value) => value > low && value < high).length;
 
+test("the first tab switch after resizing slides only the fill, even on reversal", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(page.locator(width === 390 ? ".shell > .dock-wrap" : ".ribbon .dock-wrap")).toBeVisible();
+    const sample = await page.evaluate(() => {
+      const geometry = () => [...document.querySelectorAll(".dock button, .dock button > *")].map((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return [x, y, width, height];
+      });
+      const positions = () => document.querySelector(".dock-pill").getBoundingClientRect().x;
+      const before = geometry();
+      document.querySelector(".dock [data-all]").click();
+      const start = positions();
+      const animation = document.querySelector(".dock-pill").getAnimations()[0];
+      animation.pause();
+      animation.currentTime = animation.effect.getTiming().duration / 2;
+      const halfway = positions(), during = geometry();
+      document.querySelector(".dock [data-home]").click();
+      return { start, halfway, reversed: positions(), before, during, after: geometry() };
+    });
+    expect(sample.halfway).toBeGreaterThan(sample.start);
+    expect(sample.reversed).toBeCloseTo(sample.halfway, 1);
+    expect(sample.during).toEqual(sample.before);
+    expect(sample.after).toEqual(sample.before);
+    await expect(page.locator(".dock-pill")).toHaveCount(0);
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.locator(".dock [data-all]").click();
+  await expect(page.locator(".dock [data-all]")).toHaveAttribute("aria-current", "page");
+  expect(await page.locator(".dock-pill").count()).toBe(0);
+});
+
 for (const [name, size] of [["desktop", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
   test.describe(name, () => {
     test.use({ viewport: size, isMobile: name === "phone", hasTouch: name === "phone" });
@@ -32,11 +66,25 @@ for (const [name, size] of [["desktop", { width: 1440, height: 900 }], ["phone",
       await page.goto("/");
     });
 
+    test("Rooms returns home even during a container reveal", async ({ page }) => {
+      await page.locator('.card-open[data-open="shed"]').click();
+      await expect(page.locator(".depth-history")).toHaveCount(0);
+      const revealing = await page.evaluate(() => {
+        document.querySelector('.column-open[data-open="box"]').click();
+        const revealing = Boolean(document.querySelector(".reveal-edge"));
+        document.querySelector(".dock [data-home]").click();
+        return revealing;
+      });
+      expect(revealing).toBe(true);
+      await expect(page.locator(".hero")).toBeVisible();
+      await expect(page.locator(".reveal-edge")).toHaveCount(0);
+    });
+
     test("a message fades in after a save, and an error stays red while it fades out", async ({ page }) => {
-      await page.locator(".dock [data-add-root]").click();
+      await page.locator(".page-add[data-add-root]").click();
       await page.getByRole("textbox", { name: "Name", exact: true }).fill("Cellar");
       const shown = record(page, `document.querySelector("#toast.visible") ? +getComputedStyle(document.querySelector("#toast")).opacity : undefined`, 900);
-      await page.locator("#editor").getByRole("button", { name: "Save", exact: true }).click();
+      await page.locator("#editor").getByRole("button", { name: "Save room", exact: true }).click();
       expect(between(await shown, 0, 1)).toBeGreaterThan(1);
 
       await page.evaluate(() => {
