@@ -438,6 +438,8 @@ function showMatches() {
 }
 function updateList() {
   root.querySelector("[data-list]").innerHTML = view === "items" ? itemList(viewContext()) : containerList(viewContext());
+  // The list changed page without a render; the next render compares with this one.
+  navigation.showingPage(itemPage);
 }
 function showSearch() {
   const panel = document.querySelector("#search-results");
@@ -525,9 +527,10 @@ function setRoomMode(mode) {
   (control.offsetParent ? control : root.querySelector('[data-pop-toggle="room-tools"]')).focus();
 }
 function changePage(button) {
+  const before = itemPage;
   itemPage = Number(button.dataset.itemPage);
   if (current) render();
-  else { updateList(); navigation.listMotion(); }
+  else { const held = navigation.holdList(); updateList(); navigation.listMotion(Math.sign(itemPage - before), held); }
   const section = root.querySelector(".items-section");
   // From here, Tab goes to the first item rather than on from the end of the list.
   section.tabIndex = -1;
@@ -573,11 +576,14 @@ const actions = {
   },
   containerRoom(id) {
     if ((id || null) === containerRoom) return;
+    const order = [...root.querySelectorAll("[data-container-room]")].map((b) => b.dataset.containerRoom || null);
+    const turn = Math.sign(order.indexOf(id || null) - order.indexOf(containerRoom));
     containerRoom = id || null;
     root.querySelectorAll("[data-container-room]").forEach((button) =>
       button.setAttribute("aria-pressed", String(button.dataset.containerRoom === id)));
+    const held = navigation.holdList();
     updateList();
-    navigation.listMotion();
+    navigation.listMotion(turn, held);
   },
   roomMode: (mode) => setRoomMode(mode),
   setTheme: (theme) => setTheme(theme),
@@ -1390,11 +1396,16 @@ function moveContainer(id) {
     dialog.querySelector("[data-move-error]").hidden = true;
   };
 }
+let routed = "";
 function route(event) {
   if (waitingForInventory) {
     if (event) startPage = { state: history.state, hash: location.hash };
     return;
   }
+  // Back fires popstate and then hashchange for the same entry. A second render
+  // would replace the page that is sliding in with a still copy.
+  const visit = location.href + "|" + (history.state?.key ?? "");
+  if (event?.type === "hashchange" && visit === routed) return;
   // The page being left is still on screen here, so its state can be kept.
   if (event) {
     rememberPage();
@@ -1446,6 +1457,7 @@ function route(event) {
   history.replaceState(nextEntry, "", unresolvedLegacyRoom ? `#room/${encodeURIComponent(unresolvedLegacyRoom)}`
     : current ? `#room/${encodeURIComponent(current)}`
     : view === "rooms" ? "#" : `#${view}`);
+  routed = location.href + "|" + (history.state?.key ?? "");
   render();
 }
 window.addEventListener("hashchange", route);

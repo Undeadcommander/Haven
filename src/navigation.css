@@ -49,6 +49,8 @@
 @media(max-width:760px) and (prefers-reduced-motion:no-preference){
  .room-tools:not([hidden]){animation:expand 155ms var(--ease)}
 }
+/* A page sliding in from the side never widens the window. */
+.shell{overflow-x:clip}
 [data-depth]{position:relative;isolation:isolate;z-index:3;background:var(--page)}
 .depth-history{user-select:none;touch-action:pan-y}
 .depth-history *{pointer-events:none!important}

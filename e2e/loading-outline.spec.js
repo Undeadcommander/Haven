@@ -25,6 +25,8 @@ for (const [width, height] of [[360, 740], [800, 800], [900, 800], [1150, 800], 
     release();
     await expect(page.getByRole("button", { name: "Open Kitchen", exact: true })).toBeVisible();
     await expect(page.locator(".start")).toHaveCount(0);
+    // The header's widths are only final once its web font has loaded.
+    await page.evaluate(() => document.fonts.ready);
     expect(await box(page, ".search-wrap")).toEqual(outline.search);
     for (const [part, selector] of [["tiles", ".bento-canvas"], ["tiles i", ".room-card"], ["dock", ".dock"]]) {
       const real = await box(page, selector);
