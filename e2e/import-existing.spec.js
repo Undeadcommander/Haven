@@ -91,7 +91,7 @@ test("container picker excludes ancestors and supports empty lists and creating 
   ]);
   expect(await pageWidth(page)).toBe(390);
   await page.getByRole("button", { name: "Create a new container" }).click();
-  await page.getByRole("textbox", { name: "Name", exact: true }).fill("New box");
+  await page.getByRole("textbox", { name: "Container", exact: true }).fill("New box");
   await page.getByRole("button", { name: "Save container", exact: true }).click();
   await expect(page.getByRole("button", { name: "Open New box", exact: true })).toBeVisible();
 

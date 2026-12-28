@@ -395,6 +395,8 @@ test("phone controls are large enough to tap", async ({ page }) => {
   const height = async (selector) => (await page.locator(selector).first().boundingBox()).height;
   for (const selector of [".brand", "button.scan-badge"]) expect(await height(selector)).toBeGreaterThanOrEqual(36);
   await page.getByRole("button", { name: "Spaces", exact: true }).click();
+  // A fractional translation during the opening animation can round a 40px box down.
+  await expect(page.locator('[data-pop="spaces"]')).toHaveCSS("translate", "none");
   for (const selector of ['[data-pop="spaces"] [data-tree-toggle]', '[data-pop="spaces"] .tree-open']) expect(await height(selector)).toBeGreaterThanOrEqual(40);
   await page.goto("/#room/living-room");
   expect(await height(".column-open")).toBeGreaterThanOrEqual(36);
@@ -538,7 +540,7 @@ test("a 3D viewer that was slow to load does not replace a form opened meanwhile
   await page.locator("[data-room-scan]").filter({ visible: true }).first().click();
   await asked;
   await page.locator("[data-add-item]").filter({ visible: true }).first().click();
-  const name = page.locator('#editor [name="name"]');
+  const name = page.locator('#editor [name="inventoryLabel"]');
   await name.fill("Half typed");
   const done = page.waitForResponse(/scan-viewer/);
   load();
@@ -565,7 +567,7 @@ for (const [kind, id, field] of [["item", "lamp", "locationId"], ["container", "
     }, [kind, id]);
     await expect.poll(() => page.evaluate(() => window.saves)).toBeGreaterThan(0);
     await page.locator(kind === "item" ? `[data-edit-item="${id}"]` : `[data-location-settings="${id}"]`).first().click();
-    await page.locator('#editor [name="name"]').fill("Renamed");
+    await page.locator('#editor [name="inventoryLabel"]').fill("Renamed");
     await page.evaluate(() => window.letSavesGo());
     const place = async () => { const state = await saved(page), entry = [...state.items || [], ...state.locations || []].find((entry) => entry.id === id); return [entry.name, entry[field]]; };
     await expect.poll(async () => (await place())[1]).toBe("garage");
@@ -598,7 +600,7 @@ test("a backup that was slow to read does not replace a form opened meanwhile", 
   await (await chooser).setFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(initialState())) });
   await expect.poll(() => page.evaluate(() => window.reading)).toBe(true);
   await page.locator(".page-add").click();
-  const name = page.locator('#editor [name="name"]');
+  const name = page.locator('#editor [name="inventoryLabel"]');
   await name.fill("Half typed");
   await page.evaluate(() => window.letItRead());
   await expect(page.locator("#editor [data-settings-error]")).toContainText("choose the backup again");
@@ -642,7 +644,7 @@ test("a form sent while a layout is being saved is saved after it", async ({ pag
   await holdSaves(page);
   await resizeGarage(page);
   await page.locator(".page-add").click();
-  await page.locator('#editor [name="name"]').fill("Attic");
+  await page.locator('#editor [name="inventoryLabel"]').fill("Attic");
   await page.locator('#editor [type="submit"]').click();
   await page.evaluate(() => window.letSavesGo());
   await expect(page.locator("#editor")).toBeHidden();
@@ -689,7 +691,7 @@ test("the app opens where the browser blocks storage altogether", async ({ page 
   await expect(page.locator("[data-tile]").first()).toBeVisible();
   await expect(page.locator(".storage-warning")).toBeVisible();
   await page.locator(".page-add").click();
-  await page.locator('#editor [name="name"]').fill("Attic");
+  await page.locator('#editor [name="inventoryLabel"]').fill("Attic");
   await page.locator('#editor [type="submit"]').click();
   await expect(page.locator("#editor [data-settings-error]")).toBeVisible();
 });
@@ -698,7 +700,7 @@ test("rooms can be added on plain HTTP, which has no crypto.randomUUID", async (
   await page.addInitScript(() => { Object.defineProperty(Crypto.prototype, "randomUUID", { value: undefined }); });
   await seed(page);
   await page.locator(".page-add").click();
-  await page.locator('#editor [name="name"]').fill("Attic");
+  await page.locator('#editor [name="inventoryLabel"]').fill("Attic");
   await page.locator('#editor [type="submit"]').click();
   await expect.poll(async () => (await saved(page)).locations.find(({ name }) => name === "Attic")?.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
 });
@@ -710,7 +712,7 @@ test("Reset layout still happens when a form is sent while it waits", async ({ p
   await page.evaluate(() => { document.querySelector("[data-reset-sizes]").hidden = false; });
   await page.locator("[data-reset-sizes]").click();
   await page.locator(".page-add").click();
-  await page.locator('#editor [name="name"]').fill("Attic");
+  await page.locator('#editor [name="inventoryLabel"]').fill("Attic");
   await page.locator('#editor [type="submit"]').click();
   await page.evaluate(() => window.letSavesGo());
   await expect(page.locator("#editor")).toBeHidden();
@@ -734,7 +736,7 @@ test("a save that never ends does not hold up an inventory that arrives later", 
   });
   await expect(tile(page, "garage")).toContainText("Workshop");
   await page.locator(".page-add").click();
-  await page.locator('#editor [name="name"]').fill("Attic");
+  await page.locator('#editor [name="inventoryLabel"]').fill("Attic");
   await page.locator('#editor [type="submit"]').click();
   await expect.poll(async () => (await saved(page)).locations.map(({ name }) => name)).toEqual(expect.arrayContaining(["Workshop", "Attic"]));
   // The board can be changed again, too.
@@ -828,7 +830,7 @@ test("a save that ends late does not hold up another house, or disturb its own l
   await page.keyboard.press("ArrowRight");
   await expect.poll(async () => Boolean(await size(page, "den"))).toBe(true);
   await page.locator(".page-add").click();
-  await page.locator('#editor [name="name"]').fill("Attic");
+  await page.locator('#editor [name="inventoryLabel"]').fill("Attic");
   await page.locator('#editor [type="submit"]').click();
   await expect(page.locator("#editor")).toBeHidden();
   expect((await saved(page)).locations.some(({ name }) => name === "Attic")).toBe(true);

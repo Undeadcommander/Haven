@@ -39,80 +39,106 @@ html { background: var(--start-page); }
 @keyframes start-in { from { opacity: 0.01; visibility: hidden; } }
 .start-page * { position: absolute; }
 .start i { border-radius: 8px; background: rgb(128 145 135 / 0.16); }
-.start-head { inset: 14px var(--x) auto; height: 36px; }
+.start-brand { height: 36px; }
 .start-head svg { left: 0; top: 8px; width: 21px; height: 21px; }
 .start-head b { left: 29px; top: 6px; line-height: 24px; letter-spacing: -0.04em; }
-.start-head i { top: 0; width: 36px; height: 36px; }
-.start-head i:nth-of-type(1) { right: 260px; width: 104px; }
-.start-head i:nth-of-type(2) { right: 162px; }
-.start-head i:nth-of-type(3) { right: 101px; width: 53px; }
-.start-head i:nth-of-type(4) { right: 0; width: 93px; }
+.start-head i { height: 36px; }
+.start-tools { display: flex; justify-content: end; gap: 7px; }
+.start-tools i { position: static; width: 36px; }
 .start .start-title { left: var(--x); top: 76px; width: 150px; height: 28px; }
 .start .start-count { left: var(--x); top: 119px; width: 190px; height: 13px; }
-.start .start-search { right: var(--x); top: 92px; width: 360px; height: 42px; border-radius: 99px; }
 .start .start-chips { left: 263px; top: 97px; width: 300px; height: 32px; border-radius: 99px; }
 .start-tiles { inset: 148px var(--x) 94px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); grid-auto-rows: 235px; gap: 14px; padding: 13px; border-radius: 24px; box-shadow: inset 0 0 0 1px rgb(128 145 135 / 0.25); overflow: hidden; }
 .start-tiles i { position: static; border-radius: 20px; }
-.start .start-dock { left: 156px; top: 14px; width: 324px; height: 36px; border-radius: 7px; background: color-mix(in srgb, currentColor 12%, var(--start-page)); }
+.start .start-dock { border-radius: 7px; background: color-mix(in srgb, currentColor 12%, var(--start-page)); }
 .start .start-note { width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.start .start-continue { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); white-space: nowrap; }
 [data-start="list"] .start-tiles { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 64px; gap: 8px; padding: 0; box-shadow: none; border-radius: 0; }
 [data-start="list"] .start-tiles i { border-radius: 12px; }
 [data-start="room"] .start-tiles { inset: 68px var(--x) 24px; padding: 90px 16px 16px; border-radius: 20px; }
 [data-start="room"] .start-title { left: 42px; top: 92px; }
 [data-start="room"] .start-count { display: none; }
 html:not([data-start="home"]) .start-chips { display: none; }
+/* Keep the grid here so the outline can use it before the app CSS and fonts arrive.
+   The search track absorbs spare space, independent of the current house and account. */
 @media (min-width: 761px) {
-  .start .start-search { top: 14px; left: max(495px, calc(100% - 792px)); right: 492px; height: 36px; width: auto; border-radius: 9px; }
+  html { --gutter: 24px; }
+  .start { --x: var(--gutter); }
+  .start-head { inset: 14px var(--gutter) auto; }
+  .start-head > * { position: relative; }
+  .start-tools i:nth-child(2) { width: 53px; }
+  .start-tools i:last-child { width: 94px; }
+  .start-head, .shell .ribbon {
+    --brand-width: 91px; --dock-width: 324px; --divider: 31px; --search-margin: 6px;
+    --house-width: 166px; --spaces-width: 115px; --tools-width: 214px;
+    display: grid; align-items: center; gap: 10px;
+    grid-template-columns: var(--brand-width) calc(var(--divider) + var(--dock-width))
+      minmax(0, 1fr) var(--house-width) var(--spaces-width) var(--tools-width);
+  }
+  .start-dock { margin-left: var(--divider); }
+  .start-head .start-search, .shell .ribbon .search-wrap {
+    justify-self: end; margin-inline: var(--search-margin);
+    width: min(300px, 100% - 2 * var(--search-margin)); height: 36px; border-radius: 9px;
+  }
+  .ribbon > .house-switcher { grid-column: 4; } /* Empty lists have no search. */
+}
+@media (min-width: 761px) and (max-width: 1185px) {
+  .start-head, .shell .ribbon { --dock-width: 294px; --house-width: 124px; gap: 6px; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  html { --gutter: 16px; }
+  .start-head, .shell .ribbon { --divider: 16px; --house-width: 105px; --spaces-width: 40px; --tools-width: 196px; }
+  .start-tools { gap: 2px; }
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  .start-head, .shell .ribbon { --brand-width: 33px; --search-margin: 0px; }
+  .start-head b { display: none; }
+  .start-head svg { left: 6px; }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  .start-head, .shell .ribbon { --tools-width: 136px; }
+  .start-tools i:last-child { width: 34px; }
+}
+@media (min-width: 761px) and (max-width: 845px) {
+  .start-head, .shell .ribbon { --dock-width: 261px; --divider: 4px; --house-width: 96px; --tools-width: 127px; }
+  .start-tools { gap: 0; }
+}
+@media (min-width: 761px) {
   .start .start-title { top: 88px; }
   .start .start-count { top: 134px; }
   .start-tiles { top: 164px; }
   .start .start-chips { top: 110px; }
 }
-@media (min-width: 1101px) and (max-width: 1185px) {
-  .start .start-dock { left: 152px; width: 294px; }
-  .start .start-search { left: 457px; right: 480px; }
-}
-@media (min-width: 761px) and (max-width: 1100px) {
-  .start { --x: 16px; }
-  .start .start-dock { left: 129px; width: 294px; }
-  .start .start-search { left: 434px; right: 312px; }
-  .start-head i:nth-of-type(1) { right: 204px; width: 80px; }
-}
 @media (min-width: 761px) and (max-width: 1040px) {
   .start .start-chips { left: var(--x); top: 164px; }
   [data-start="home"] .start-tiles { top: 212px; }
 }
-@media (min-width: 761px) and (max-width: 960px) {
-  .start-head b { display: none; }
-  .start .start-dock { left: 71px; }
-  .start .start-search { left: 371px; }
-}
-@media (min-width: 761px) and (max-width: 845px) {
-  .start .start-dock { left: 59px; width: 261px; }
-  .start .start-search { left: 326px; right: 295px; }
-}
 @media (max-width: 760px) {
   .start { --x: 12px; }
-  .start-head { top: 12px; }
-  .start-head i:nth-of-type(1) { right: auto; left: 97px; }
-  .start-head i:nth-of-type(2) { right: 84px; }
-  .start-head i:nth-of-type(3) { right: 42px; width: 36px; }
-  .start-head i:nth-of-type(4) { width: 36px; }
+  .start-head { display: contents; }
+  .start-brand { left: var(--x); top: 12px; }
+  .start-house { top: 12px; left: 109px; width: 104px; }
+  .start-spaces { display: none; }
+  .start-tools { top: 12px; right: var(--x); gap: 6px; }
   .start .start-title { top: 70px; height: 24px; }
-  .start .start-count { top: 107px; }
-  .start .start-search { left: var(--x); top: 134px; width: auto; }
-  .start .start-chips { top: 188px; height: 36px; }
+  .start .start-count { top: 108px; }
+  .start .start-search { inset: 136px var(--x) auto; height: 42px; border-radius: 99px; }
+  .start .start-chips { top: 190px; height: 36px; }
   .start-tiles { inset: 188px 8px -30px; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 380px; gap: 10px; padding: 9px; }
-  [data-start="home"] .start-tiles { top: 238px; }
+  [data-start="home"] .start-tiles { top: 240px; }
   [data-start="list"] .start-tiles { inset: 188px var(--x) -30px; }
-  .start .start-dock { left: 50%; transform: translateX(-50%); top: auto; bottom: 12px; width: calc(clamp(72px, 23vw, 94px) * 3 + 16px); height: 56px; border-radius: 99px; }
-  [data-start="room"] :is(.start-head,.start-search) { display: none; }
+  .start .start-dock { left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: calc(clamp(72px, 23vw, 94px) * 3 + 16px); height: 56px; border-radius: 99px; }
+  [data-start="room"] .start-head > :not(.start-dock) { display: none; }
   [data-start="room"] .start-tiles { inset: 0 0 -30px; padding: 116px 12px; border-radius: 0; box-shadow: none; }
   [data-start="room"] .start-title { left: 12px; top: 18px; }
 }
-@media (max-width: 400px) { .start-head svg { left: 1px; } .start-head b { display: none; } .start-head i:nth-of-type(1) { left: 32px; } }
+@media (max-width: 400px) { .start-head svg { left: 1px; } .start-head b { display: none; } .start-house { left: 44px; } }
 </style></head><body><div id="app"><div class="start"><div class="start-page">
-<div class="start-head" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><b>haven.</b><i></i><i></i><i></i><i></i></div>
-<i class="start-title"></i><i class="start-count"></i><i class="start-search"></i><i class="start-chips"></i>
-<div class="start-tiles"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><i class="start-dock"></i><p class="start-note" role="status">Loading Haven…</p>
+<div class="start-head" aria-hidden="true">
+<div class="start-brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><b>haven.</b></div>
+<i class="start-dock"></i><i class="start-search"></i><i class="start-house"></i><i class="start-spaces"></i>
+<div class="start-tools"><i></i><i></i><i></i></div>
+</div>
+<i class="start-title"></i><i class="start-count"></i><i class="start-chips"></i>
+<div class="start-tiles"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p class="start-note" role="status">Loading Haven…</p>
 </div></div></div><script type="module" src="/src/main.js"></script></body></html>

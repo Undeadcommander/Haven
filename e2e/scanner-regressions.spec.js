@@ -60,7 +60,7 @@ test("same-scan cloud changes reconcile dots and details without discarding a pl
   await expect(page.getByRole("button", { name: "Item marker: Renamed keys", exact: true })).toHaveCount(1);
   await place(page);
   await page.getByLabel("Choose an option").selectOption("new");
-  await page.getByRole("textbox", { name: "Item name", exact: true }).fill("Unfinished draft");
+  await page.getByRole("textbox", { name: "Item", exact: true }).fill("Unfinished draft");
   await page.getByRole("textbox", { name: "Details", exact: true }).fill("Keep this text");
   const changed = inventory();
   changed.items.push({ id: "book", name: "Book", notes: "New cloud item", locationId: "living-room" });
@@ -68,7 +68,7 @@ test("same-scan cloud changes reconcile dots and details without discarding a pl
   await page.evaluate((next) => scannerCloud.replace(next), changed);
   await expect(page.getByRole("button", { name: "Item marker: Book", exact: true })).toHaveCount(1);
   await expect(page.getByRole("button", { name: /Item marker:.*keys/i })).toHaveCount(0);
-  await expect(page.getByRole("textbox", { name: "Item name", exact: true })).toHaveValue("Unfinished draft");
+  await expect(page.getByRole("textbox", { name: "Item", exact: true })).toHaveValue("Unfinished draft");
   await expect(page.getByRole("textbox", { name: "Details", exact: true })).toHaveValue("Keep this text");
   await page.getByRole("button", { name: "Cancel placement", exact: false }).click();
   await expect(page.locator(".marker-list")).toContainText("Book");
@@ -130,7 +130,7 @@ test("offline removal keeps the file needed by a later account-version conflict 
 test("recovery exports keep their scan files after removal from the active inventory", async ({ page }) => {
   await cloud(page); await open(page); await place(page);
   await page.getByLabel("Choose an option").selectOption("new");
-  await page.getByRole("textbox", { name: "Item name", exact: true }).fill("Local book");
+  await page.getByRole("textbox", { name: "Item", exact: true }).fill("Local book");
   await page.getByRole("button", { name: "Save marker", exact: true }).click();
   await page.getByRole("button", { name: "Close scan", exact: true }).click();
   const incoming = inventory(); incoming.items[0].notes = "Other device edit";

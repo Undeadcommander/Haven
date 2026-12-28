@@ -72,7 +72,7 @@ async function gearDelete(page,name,kind) {
 }
 async function addRoom(page,name) {
   await page.locator('.page-add[data-add-root]').click();
-  await page.locator('#editor [name=name]').fill(name);
+  await page.locator('#editor [name=inventoryLabel]').fill(name);
   await page.locator('#editor [type=submit]').click();
   await expect(page.locator('#editor')).toBeHidden();
 }
@@ -109,7 +109,7 @@ for (const account of [false,true]) {
         }
         if (operation === 'ordinary-edit') {
           await second.getByRole('button',{name:'Settings for Garage',exact:true}).click();
-          await second.locator('#editor [name=name]').fill('Edited garage');
+          await second.locator('#editor [name=inventoryLabel]').fill('Edited garage');
         }
         await addRoom(first,'Sibling saved room');
         expect((await read(first)).locations.map(l => l.name)).toContain('Sibling saved room');
@@ -191,7 +191,7 @@ for (const account of [false,true]) {
           expect((await read(first)).items.find(item => item.id === 'keys')?.locationId).toBe('garage');
         } else {
           await second.getByRole('button',{name:'Settings for Garage',exact:true}).click();
-          await second.locator('#editor [name=name]').fill('Stale edit');
+          await second.locator('#editor [name=inventoryLabel]').fill('Stale edit');
           await first.getByRole('button',{name:'Open Living room',exact:true}).click();
           await gearDelete(first,'Keys','item');
           await submitEditor(first);

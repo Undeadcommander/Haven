@@ -90,7 +90,7 @@ html[data-theme=graphite] .dock:has(.dock-pill) > button{color:#d4d7dd}
  .shell,.shell.in-room{padding-bottom:calc(83px + env(safe-area-inset-bottom,0px))}
  .hero>div:first-child{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px}
  .hero>div:first-child :is(h1,.transition-title){overflow-wrap:anywhere}
- .hero-counts{grid-column:1/-1}
+ .hero-counts{grid-column:1/-1;line-height:16px}
  .hero .page-add{height:38px;min-height:38px;padding:0 10px}
  .hero:not(:has(.filter-row)) .search-wrap{margin-left:0}
  .room-strip{order:3;display:flex;align-items:center;min-width:0;flex:1 0 100%;gap:8px}
@@ -108,26 +108,27 @@ html[data-theme=graphite] .dock:has(.dock-pill) > button{color:#d4d7dd}
  .hero .page-add{padding:0 8px;font-size:12px}
 }
 @media(min-width:761px){
- html{--top:64px;--gutter:24px}
+ /* The responsive columns are shared with the loading header in index.html. */
+ html{--top:64px}
  .shell,.shell.in-room{padding:0 var(--gutter) 24px}
  .ribbon{
-  display:flex;align-items:center;position:sticky;top:0;z-index:75;
-  gap:10px;flex:none;height:var(--top);margin:0 calc(-1 * var(--gutter)) 20px;
+  position:sticky;top:0;z-index:75;
+  height:var(--top);margin:0 calc(-1 * var(--gutter)) 20px;
   padding:0 var(--gutter);background:var(--page);box-shadow:0 1px var(--line)
  }
  .studio-banner{top:var(--top)}
- .ribbon .house-switcher{min-width:0;flex:none}
- .ribbon .house-switcher__trigger{max-width:166px}
- .ribbon .brand{margin:0;flex:none}
- .ribbon .header-right{margin-left:0}
- .ribbon .search-wrap{border-radius:9px}
+ .ribbon .house-switcher__trigger{width:100%;max-width:100%;justify-content:center;border-color:transparent;background:transparent}
+ .ribbon .house-switcher__name{flex:0 1 auto}
+ .ribbon .brand{margin:0}
+ .ribbon .header-right{justify-self:end}
  .shell main :is(button,input,[tabindex]),.shell:not(.in-room) main :is(button,input){scroll-margin-bottom:28px;scroll-margin-top:calc(var(--top) + 16px)}
  .shell.in-room .studio :is(.studio-body,.studio-rail) :is(button,input,[tabindex]){scroll-margin-top:calc(var(--top) + var(--banner,120px) + 12px)}
  #toast{bottom:20px}
- .ribbon .dock-wrap{position:static;transform:none;display:flex;align-items:center;flex:none;z-index:auto}
- .ribbon .dock{border:0;box-shadow:none;background:none;border-radius:0;padding:0;gap:3px}
+ .ribbon .dock-wrap{position:static;transform:none;display:flex;align-items:center;z-index:auto}
+ .dock-wrap::before{content:"";width:1px;height:22px;background:var(--line-strong);margin-inline:calc((var(--divider) - 1px) / 2)}
+ .ribbon .dock{width:var(--dock-width);border:0;box-shadow:none;background:none;border-radius:0;padding:0;gap:3px}
  .ribbon .dock button{
-  position:relative;display:flex;align-items:center;justify-content:center;gap:8px;
+  position:relative;display:flex;flex:auto;align-items:center;justify-content:center;gap:8px;
   font-size:14px;line-height:1.2;letter-spacing:-.015em;border-radius:var(--corners,7px);
   height:36px;padding:0 15px;color:var(--muted-ink);white-space:nowrap
  }
@@ -149,42 +150,31 @@ html[data-theme=graphite] .dock:has(.dock-pill) > button{color:#d4d7dd}
  .ribbon .avatar{margin-left:4px}
  .hero .page-add{margin-left:auto}
  .hero .search-wrap+.page-add{margin-left:0}
- .ribbon .dock-wrap{margin-right:auto}
- .dock-wrap::before{content:"";height:22px;margin:0 18px 0 12px;border-left:1px solid var(--line-strong)}
- .ribbon .search-wrap{flex:0 1 300px;margin:0 6px}
- .ribbon .house-switcher__trigger{border-color:transparent;background:transparent}
  .dock{--selection:color-mix(in srgb,var(--accent) 16%,var(--page));--corners:6px}
  .hero .page-add{height:38px}
 
  @media(max-width:1220px){.ribbon .search-wrap kbd{display:none}}
 
  @media(min-width:1101px) and (max-width:1185px){
-  .ribbon{gap:6px}
-  .ribbon .house-switcher__trigger{max-width:124px}
   .ribbon .dock button{padding-inline:10px}
  }
 
  @media(max-width:1100px){
-  html{--gutter:16px}
-  .ribbon{gap:6px}
   .ribbon .header-right{padding-left:8px;gap:2px}
-  .ribbon .house-switcher__trigger{max-width:105px}
   .ribbon .space-anchor>.tool-button{padding:0 3px;gap:2px}
   .ribbon .space-anchor>.tool-button span{display:none}
   .ribbon .dock button{padding-inline:10px}
-  .dock-wrap::before{margin:0 10px 0 5px}
  }
  @media(max-width:960px){
   .ribbon .brand>span{display:none}
   .ribbon .brand{padding:6px}
-  .ribbon .search-wrap{padding-inline:8px;margin:0;min-width:86px}
+  .ribbon .search-wrap{padding-inline:8px}
   .search-wrap kbd{display:none}
  }
  @media(max-width:845px){
   .ribbon .dock button{padding-inline:6px;gap:5px}
-  .dock-wrap::before{margin-inline:0 3px}
   .ribbon .header-right{padding-left:3px;gap:0}
-  .ribbon .house-switcher__trigger{padding-inline:6px;max-width:96px}
+  .ribbon .house-switcher__trigger{padding-inline:6px}
  }
 
 }

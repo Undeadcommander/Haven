@@ -14,14 +14,18 @@ export async function createFirebaseService() {
   return {
     watchAuth(callback) { window.auth = (uid) => callback(uid ? { uid, displayName: uid, email: "a@example.test" } : null); return () => {}; },
     async login() { window.auth("bob"); }, async logout() { window.auth(null); },
-    watch(uid, onValue) { window.cloudReady = (revision) => onValue(revision ? { revision } : null); return () => {}; },
+    watch(uid, onValue, onError) {
+      window.cloudReady = (revision) => onValue(revision ? { revision } : null);
+      window.cloudError = () => onError(Error("Offline"));
+      return () => {};
+    },
     async read() { return ${JSON.stringify(cloud ?? null)}; },
     async publish(uid, value, base) { return base + 1; },
   };
 }` }));
   await page.addInitScript(({ device, account }) => {
     if (localStorage.getItem("haven-inventory")) return;
-    localStorage.setItem("haven-inventory", JSON.stringify(device));
+    if (device) localStorage.setItem("haven-inventory", JSON.stringify(device));
     if (account) localStorage.setItem("haven-account:alice", JSON.stringify({ inventory: account, revision: 1, dirty: false }));
   }, { device, account });
   await page.goto(`/${hash}`);
@@ -129,12 +133,122 @@ test("another account never opens the previous account's room", async ({ page })
 
 const addItem = async (page, name) => {
   await page.getByRole("button", { name: "Add item", exact: true }).first().click();
-  await page.getByRole("textbox", { name: "Item name" }).fill(name);
+  await page.getByRole("textbox", { name: "Item", exact: true }).fill(name);
 };
 const saveForm = (page) => page.locator("#editor").getByRole("button", { name: /^Save(?: room| item| container)?$/ }).click();
 const savedItems = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("haven-inventory")).items.map((item) => item.name));
 // What Firebase leaves behind for a user who is still signed in.
 const signedInBefore = (page) => page.addInitScript(() => localStorage.setItem("firebase:authUser:test:[DEFAULT]", "{}"));
+
+test("a signed-in home refresh goes from the outline straight to the cached rooms", async ({ page }) => {
+  await open(page, "", { device: null, account: home });
+  await auth(page, "alice");
+  await page.reload();
+  await page.waitForFunction(() => window.auth);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.keyboard.press("/");
+  await expect(page.locator(".start")).toBeVisible();
+  await expect(page.locator(".room-card")).toHaveCount(0);
+  await auth(page, "alice");
+  await expect(page.locator(".card-name")).toHaveText(["Shed", "Attic"]);
+});
+
+test("a saved sign-in with no usable cache waits for cloud rooms, even with guest rooms", async ({ page }) => {
+  await signedInBefore(page);
+  await open(page, "", { cloud: newer });
+  await expect(page.locator(".start")).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("haven-account:alice", "{}"));
+  await auth(page, "alice");
+  await expect(page.locator(".start")).toBeVisible();
+  await expect(page.locator(".room-card")).toHaveCount(0);
+  await page.evaluate(() => window.cloudReady(2));
+  await expect(page.locator(".card-name")).toHaveText(["Shed", "Cellar"]);
+});
+
+test("a saved sign-in that expired opens the device inventory", async ({ page }) => {
+  await signedInBefore(page);
+  await open(page, "");
+  await expect(page.locator(".start")).toBeVisible();
+  await auth(page, null);
+  await expect(page.locator(".card-name")).toHaveText(["Shed", "Attic"]);
+});
+
+test("a room refresh keeps its link through device changes and an uncached account load", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await open(page, "#room/cellar", { cloud: newer });
+  await auth(page, "alice");
+  await page.evaluate(() => window.cloudReady(2));
+  await title(page, "Cellar");
+  await page.evaluate(() => localStorage.removeItem("haven-account:alice"));
+  await page.reload();
+  await page.waitForFunction(() => window.auth);
+  await page.evaluate((device) => {
+    for (const value of ["{", JSON.stringify(device)]) {
+      localStorage.setItem("haven-inventory", value);
+      window.dispatchEvent(new StorageEvent("storage", { key: "haven-inventory", newValue: value }));
+    }
+  }, home);
+  await auth(page, "alice");
+  await expect(page.locator(".start")).toBeVisible();
+  expect(await hash(page)).toBe("#room/cellar");
+  await page.evaluate(() => window.cloudReady(2));
+  await title(page, "Cellar");
+  expect(errors).toEqual([]);
+});
+
+test("a bookmarked device room waits for the signed-in inventory, even across an account change", async ({ page }) => {
+  await signedInBefore(page);
+  await open(page, "#room/attic", { cloud: newer });
+  await expect(page.locator(".start")).toBeVisible();
+  for (const uid of ["alice", "bob"]) {
+    await auth(page, uid);
+    await expect(page.locator(".start")).toBeVisible();
+    await expect(page.locator(".room-card")).toHaveCount(0);
+  }
+  await page.evaluate(() => window.cloudReady(2));
+  await expect(page.locator(".card-name")).toHaveText(["Shed", "Cellar"]);
+  expect(await hash(page)).toBe("");
+});
+
+test("a silent cloud connection offers account controls without exposing starter rooms", async ({ page }) => {
+  await signedInBefore(page);
+  await open(page, "", { cloud: newer });
+  await auth(page, "alice");
+  const proceed = page.getByRole("button", { name: "Open account" });
+  await expect(proceed).toBeVisible({ timeout: 10000 });
+  await proceed.click();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await page.getByRole("button", { name: "Sync now" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".room-card")).toHaveCount(0);
+  await page.evaluate(() => window.cloudReady(2));
+  await expect(page.locator(".card-name")).toHaveText(["Shed", "Cellar"]);
+});
+
+test("a sign-in service failure releases the outline and explains device mode", async ({ page }) => {
+  await signedInBefore(page);
+  await open(page, "");
+  await page.route("**/src/firebase-service.js*", (route) => route.fulfill({
+    contentType: "application/javascript",
+    body: 'export function createFirebaseService() { throw Error("Offline"); }',
+  }));
+  await page.reload();
+  await expect(page.locator("[data-account-status]")).toContainText("Account connection is unavailable");
+  await expect(page.locator(".card-name")).toHaveText(["Shed", "Attic"]);
+});
+
+for (const result of ["empty", "offline"]) {
+  test(`an uncached account can finish startup when the cloud is ${result}`, async ({ page }) => {
+    await signedInBefore(page);
+    await open(page, "", { device: null });
+    await auth(page, "alice");
+    await expect(page.locator(".start")).toBeVisible();
+    await page.evaluate((result) => result === "empty" ? window.cloudReady(0) : window.cloudError(), result);
+    await expect(page.getByRole("button", { name: "Open Living room", exact: true })).toBeVisible();
+    if (result === "offline") await expect(page.locator("[data-account-status]")).toContainText("Offline");
+  });
+}
 
 test("signed out: items can be saved before the sign-in check, and an open form survives it", async ({ page }) => {
   await open(page, "#room/shed");
@@ -145,7 +259,7 @@ test("signed out: items can be saved before the sign-in check, and an open form 
   await addItem(page, "Later item");
   await auth(page, null);
   await settle(page);
-  await expect(page.getByRole("textbox", { name: "Item name" })).toHaveValue("Later item");
+  await expect(page.getByRole("textbox", { name: "Item", exact: true })).toHaveValue("Later item");
   await saveForm(page);
   await expect(page.locator("#editor")).toBeHidden();
   expect(await savedItems(page)).toEqual(["Early item", "Later item"]);
@@ -154,6 +268,7 @@ test("signed out: items can be saved before the sign-in check, and an open form 
 test("a saved sign-in keeps saving on hold, says why, and saves once it turns out to have ended", async ({ page }) => {
   await signedInBefore(page);
   await open(page, "#room/shed");
+  await page.getByRole("button", { name: "Continue on this device" }).click();
   await addItem(page, "Waiting item");
   await saveForm(page);
   await expect(page.locator("[data-settings-error]")).toContainText("account is still loading");
@@ -169,6 +284,7 @@ test("an account that loads over an open form says that the form was closed", as
   await signedInBefore(page);
   await open(page, "#room/shed", { account: home, cloud: newer });
   const closed = page.locator("#toast.visible").filter({ hasText: "closed without saving" });
+  await page.getByRole("button", { name: "Continue on this device" }).click();
   await addItem(page, "Unsaved item");
   await auth(page, "alice");
   await expect(page.locator("#editor")).toBeHidden();

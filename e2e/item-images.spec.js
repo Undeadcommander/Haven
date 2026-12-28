@@ -13,7 +13,7 @@ const photo = { name: "keys.png", mimeType: "image/png", buffer: Buffer.from("iV
 test("item presets persist through editing and moving, with uploads and backups", async ({ page }) => {
   await page.goto("/#room/living-room");
   await page.getByRole("button", { name: "Add item", exact: true }).first().click();
-  await page.getByRole("textbox", { name: "Item name" }).fill("Spare keys");
+  await page.getByRole("textbox", { name: "Item", exact: true }).fill("Spare keys");
   await expect(page.locator('.location-image-picker input[type="radio"]')).toHaveCount(19);
   await page.getByRole("radio", { name: "Keys", exact: true }).check();
   await save(page);
@@ -32,7 +32,7 @@ test("item presets persist through editing and moving, with uploads and backups"
   const image = (await saved(page)).items[0].image;
   expect(image).toMatch(/^data:image\/jpeg;base64,/);
   await page.getByRole("button", { name: "Add a container" }).click();
-  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Key drawer");
+  await page.getByRole("textbox", { name: "Container", exact: true }).fill("Key drawer");
   await save(page);
   await settings(page);
   const drawer = (await saved(page)).locations.find(l => l.name === "Key drawer");
@@ -66,7 +66,7 @@ test("item presets persist through editing and moving, with uploads and backups"
 test("a photo can be uploaded while creating an item", async ({ page }) => {
   await page.goto("/#room/living-room");
   await page.getByRole("button", { name: "Add item", exact: true }).first().click();
-  await page.getByRole("textbox", { name: "Item name" }).fill("Spare keys");
+  await page.getByRole("textbox", { name: "Item", exact: true }).fill("Spare keys");
   await page.locator("[data-image-upload]").setInputFiles(photo);
   await expect(page.locator("[data-image-status]")).toContainText("Photo ready");
   await expect(page.locator('input[name="color"]:enabled')).toHaveCount(0);

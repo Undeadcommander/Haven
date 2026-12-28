@@ -82,7 +82,7 @@ for (const [name, size] of [["desktop", { width: 1440, height: 900 }], ["phone",
 
     test("a message fades in after a save, and an error stays red while it fades out", async ({ page }) => {
       await page.locator(".page-add[data-add-root]").click();
-      await page.getByRole("textbox", { name: "Name", exact: true }).fill("Cellar");
+      await page.getByRole("textbox", { name: "Room", exact: true }).fill("Cellar");
       const shown = record(page, `document.querySelector("#toast.visible") ? +getComputedStyle(document.querySelector("#toast")).opacity : undefined`, 900);
       await page.locator("#editor").getByRole("button", { name: "Save room", exact: true }).click();
       expect(between(await shown, 0, 1)).toBeGreaterThan(1);

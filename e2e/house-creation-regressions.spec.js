@@ -44,7 +44,7 @@ test.afterEach(async ({ page }, testInfo) => {
 
 async function createHouse(page, name, keyboard = false) {
   await startAddHouse(page);
-  const input = page.getByRole("textbox", { name: "House name" });
+  const input = page.getByRole("textbox", { name: "House", exact: true });
   await input.fill(name);
   if (keyboard) await input.press("Enter");
   else await page.locator("#editor").getByRole("button", { name: "Add house", exact: true }).click();
@@ -55,7 +55,7 @@ async function createHouse(page, name, keyboard = false) {
 async function createLocation(page, name, room = false) {
   if (room) await page.locator(".page-add[data-add-root]").click();
   else await addContainer(page);
-  await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
+  await page.getByRole("textbox", { name: room ? "Room" : "Container", exact: true }).fill(name);
   await page.locator("#editor").getByRole("button", { name: room ? "Save room" : "Save container", exact: true }).click();
   await page.getByRole("button", { name: "Open " + name, exact: true }).click();
   await expect(page.locator("h1")).toHaveText(name);
@@ -63,7 +63,7 @@ async function createLocation(page, name, room = false) {
 
 async function createItem(page, name) {
   await page.getByRole("button", { name: "Add item", exact: true }).first().click();
-  await page.getByRole("textbox", { name: "Item name" }).fill(name);
+  await page.getByRole("textbox", { name: "Item", exact: true }).fill(name);
   await page.locator("#editor").getByRole("button", { name: "Save item", exact: true }).click();
   await expect(page.locator(".item-row").filter({ hasText: name })).toBeVisible();
 }
@@ -181,7 +181,7 @@ for (const metadata of ["baseAssets", "clean acknowledgment"]) {
       await page.evaluate(() => { window.creationHoldPublish = true; });
     }
     await page.getByRole("button", { name: "Add room", exact: true }).first().click();
-    await page.getByRole("textbox", { name: "Name", exact: true }).fill("Immediate account room");
+    await page.getByRole("textbox", { name: "Room", exact: true }).fill("Immediate account room");
     const values = await writeSiblingAccount(page, metadata);
     expect(JSON.parse(values.newValue).inventory).toEqual(JSON.parse(values.oldValue).inventory);
     await page.locator("#editor").getByRole("button", { name: "Save room", exact: true }).click();
@@ -218,7 +218,7 @@ test("genuinely different sibling-tab inventory still blocks an open house inven
   const documentIdentity = await setupSignedInCreation(page);
   await createHouse(page, "Protected account house");
   await page.getByRole("button", { name: "Add room", exact: true }).first().click();
-  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Must not overwrite sibling");
+  await page.getByRole("textbox", { name: "Room", exact: true }).fill("Must not overwrite sibling");
   const values = await writeSiblingAccount(page, "inventory");
   expect(JSON.parse(values.newValue).inventory).not.toEqual(JSON.parse(values.oldValue).inventory);
   await expect(page.locator("[data-account-status]")).toContainText(
@@ -226,7 +226,7 @@ test("genuinely different sibling-tab inventory still blocks an open house inven
   );
   await page.locator("#editor").getByRole("button", { name: "Save room", exact: true }).click();
   await expect(page.locator("#editor")).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Must not overwrite sibling");
+  await expect(page.getByRole("textbox", { name: "Room", exact: true })).toHaveValue("Must not overwrite sibling");
   expect(await page.evaluate(() => localStorage.getItem("haven-account:creation-user"))).toBe(values.newValue);
   expect(await page.evaluate(() => window.creationDocument)).toBe(documentIdentity);
 });
@@ -287,7 +287,7 @@ test("cancel and reopen forms before native close events are delivered", async (
   await createHouse(page, "Dialog lifecycle house");
   for (const method of ["cancel", "close", "escape"]) {
     await page.getByRole("button", { name: "Add room", exact: true }).first().click();
-    await page.getByRole("textbox", { name: "Name", exact: true }).fill("Discarded room");
+    await page.getByRole("textbox", { name: "Room", exact: true }).fill("Discarded room");
     if (method === "escape") {
       await page.keyboard.press("Escape");
       await page.getByRole("button", { name: "Add room", exact: true }).first().click();
@@ -302,7 +302,7 @@ test("cancel and reopen forms before native close events are delivered", async (
       }, method);
       expect(reopened).toEqual({ sameDialog: true, open: true });
     }
-    await page.getByRole("textbox", { name: "Name", exact: true }).fill("Room after " + method);
+    await page.getByRole("textbox", { name: "Room", exact: true }).fill("Room after " + method);
     await page.locator("#editor").getByRole("button", { name: "Save room", exact: true }).click();
     await expect(page.getByRole("button", { name: "Open Room after " + method, exact: true })).toBeVisible();
   }
@@ -313,7 +313,7 @@ test("cancel and reopen forms before native close events are delivered", async (
 test("house submit immediately opens another form before old dialog close events", async ({ page }) => {
   await page.goto("/");
   await startAddHouse(page);
-  await page.getByRole("textbox", { name: "House name" }).fill("Same task house");
+  await page.getByRole("textbox", { name: "House", exact: true }).fill("Same task house");
   const result = await page.evaluate(async () => {
     const previous = document.querySelector("#editor");
     // Wait for the write lock and save, then open the next form in the same
@@ -325,7 +325,7 @@ test("house submit immediately opens another form before old dialog close events
       open: current.open, title: current.querySelector("h2")?.textContent };
   });
   expect(result).toEqual({ replaced: true, previousConnected: false, open: true, title: "Add a room" });
-  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Same task room");
+  await page.getByRole("textbox", { name: "Room", exact: true }).fill("Same task room");
   await page.locator("#editor").getByRole("button", { name: "Save room", exact: true }).click();
   await page.getByRole("button", { name: "Open Same task room", exact: true }).click();
   await createLocation(page, "Same task container");
@@ -336,7 +336,7 @@ test("house submit immediately opens another form before old dialog close events
 test("a detached house form cannot submit twice and freeze later dialogs", async ({ page }) => {
   await page.goto("/");
   await startAddHouse(page);
-  await page.getByRole("textbox", { name: "House name" }).fill("Repeated submission house");
+  await page.getByRole("textbox", { name: "House", exact: true }).fill("Repeated submission house");
   await page.evaluate(() => {
     const form = document.querySelector("#editor form");
     form.requestSubmit();

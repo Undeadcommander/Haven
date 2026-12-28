@@ -262,7 +262,7 @@ test("cancelling a queued guest deletion prevents its later write and leaves new
     await first.waitForFunction(() => !!window.__resumeInventoryWrite);
     await editor(first).getByRole("button", { name: "Cancel", exact: true }).click();
     await startAddHouse(first);
-    await editor(first).getByRole("textbox", { name: "House name" }).fill("New home");
+    await editor(first).getByRole("textbox", { name: "House", exact: true }).fill("New home");
     await first.evaluate(() => window.__resumeInventoryWrite());
     await expect(editor(first).getByRole("heading")).toHaveText("Add a house");
     expect(await stored(value)).toEqual(before);
@@ -305,7 +305,7 @@ for (const account of [false, true]) {
       await editor(first).getByRole("button", { name: "Cancel", exact: true }).click();
       await expect(first.locator("[data-house-name]")).toHaveText("Lake");
       await first.locator(".page-add[data-add-root]").click();
-      await editor(first).getByRole("textbox", { name: "Name", exact: true }).fill("After committed deletion");
+      await editor(first).getByRole("textbox", { name: "Room", exact: true }).fill("After committed deletion");
       await editor(first).getByRole("button", { name: "Save room", exact: true }).click();
       await expect(editor(first)).toBeHidden();
       const newest = await stored(value);
@@ -340,7 +340,7 @@ test("an auth change while an account deletion waits for its lock preserves both
     expect(await first.evaluate(() => localStorage.getItem("haven-inventory"))).toBe(guest);
     await expect(first.locator("[data-house-name]")).toHaveText("My home");
     await first.locator(".page-add[data-add-root]").click();
-    await editor(first).getByRole("textbox", { name: "Name", exact: true }).fill("Guest room");
+    await editor(first).getByRole("textbox", { name: "Room", exact: true }).fill("Guest room");
     await editor(first).getByRole("button", { name: "Save room", exact: true }).click();
     await expect(first.getByRole("button", { name: "Open Guest room", exact: true })).toBeVisible();
     expect(await stored(value)).toEqual(before);
@@ -424,7 +424,7 @@ for (const account of [false, true]) {
     await prepareDelete(second);
     await chooseHouse(first, "Lake");
     await first.getByRole("button", { name: "Settings for Cabin", exact: true }).click();
-    await editor(first).getByRole("textbox", { name: "Name", exact: true }).fill("Cabin edited in sibling");
+    await editor(first).getByRole("textbox", { name: "Room", exact: true }).fill("Cabin edited in sibling");
     await editor(first).getByRole("button", { name: "Save", exact: true }).click();
     await expect(editor(first)).toBeHidden();
     const accepted = await stored(value);

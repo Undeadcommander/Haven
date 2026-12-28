@@ -68,12 +68,18 @@ export function setupAccount(api) {
   if (guestValue === undefined) {
     try { guestValue = localStorage.getItem("haven-inventory"); } catch {}
   }
+  // A saved session can display its cache as soon as the owner is known.
+  // Without a cache, wait for sync to confirm the inventory or report a problem.
+  let inventoryLoaded;
+  const firstInventory = new Promise((resolve) => { inventoryLoaded = resolve; });
+  if (ready) inventoryLoaded();
   const sync = new AccountSync({
     storage: deviceStorage(),
     remote: {},
-    replace: (inventory, uid) => {
+    replace: (inventory, uid, { provisional = false } = {}) => {
       setAssetScope(uid);
       api.replace(inventory, { keepPage: starting });
+      if (!provisional) inventoryLoaded();
     },
     notify: update,
   });
@@ -120,7 +126,9 @@ export function setupAccount(api) {
     scheduleAssetCleanup();
     if (sync.status === "stale" && ready) authEpoch++;
     if (["deleting", "stale"].includes(sync.status)) ready = false;
-    if (user && ["synced", "pending", "conflict", "error", "deleting", "stale"].includes(sync.status)) starting = false;
+    const settled = ["synced", "pending", "conflict", "error", "deleting", "stale"].includes(sync.status);
+    if (user && settled) starting = false;
+    if (user ? settled : !checkingSignIn && ready) inventoryLoaded();
     document.querySelectorAll("[data-account]").forEach((b) => {
       b.hidden = !!user;
     });
@@ -465,6 +473,7 @@ export function setupAccount(api) {
       return sync;
     },
     initialize,
+    firstInventory,
     cleanupAssets: scheduleAssetCleanup,
     async save(inventory, { replaceUnreadable = false, isCurrent = () => true, onCommitted = () => {} } = {}) {
       const uid = user?.uid || null, epoch = authEpoch;

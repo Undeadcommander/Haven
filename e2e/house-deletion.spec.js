@@ -234,7 +234,7 @@ for (const occupied of [false, true]) {
     expect(await inventory(page)).toEqual(before);
 
     await startAddHouse(page);
-    await editor(page).getByLabel("House name", { exact: true }).fill("Another home");
+    await editor(page).getByLabel("House", { exact: true }).fill("Another home");
     await submit(page, "Add house").click();
     await expect(page.locator("[data-house-name]")).toHaveText("Another home");
     const destinationId = (await inventory(page)).houses.find((house) => house.name === "Another home").id;
@@ -273,7 +273,7 @@ test("a failed second-house save cannot enable deletion of the last house", asyn
   await seed(page, initialState());
   const before = await inventory(page);
   await startAddHouse(page);
-  await editor(page).getByLabel("House name", { exact: true }).fill("Unsaved home");
+  await editor(page).getByLabel("House", { exact: true }).fill("Unsaved home");
   await page.evaluate(() => {
     const original = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {

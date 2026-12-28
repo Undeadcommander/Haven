@@ -1,4 +1,5 @@
 import { test, expect } from "./fixture.js";
+import { startAddHouse } from "./helpers.js";
 import { initialState } from "../src/store.js";
 
 test.beforeEach(async ({ page }) => {
@@ -9,14 +10,34 @@ test.beforeEach(async ({ page }) => {
   }, state);
 });
 
+test("inventory fields avoid personal name autofill hints", async ({ page }) => {
+  await page.goto("/");
+  const editor = page.locator("#editor");
+  await startAddHouse(page);
+  for (const [label, target] of [["House", null], ["Room", "home"], ["Container", "all-containers"], ["Item", "all"]]) {
+    if (target) {
+      await page.locator(`.dock [data-${target}]`).click();
+      await page.locator(".page-add").click();
+    }
+    // Some managers match the visible label even when the form key is unambiguous.
+    const field = editor.getByRole("textbox", { name: label, exact: true });
+    await expect(field).toHaveAttribute("name", "inventoryLabel");
+    await expect(field).toHaveAttribute("autocomplete", "off");
+    if (target) await expect(editor.locator("textarea")).toHaveAttribute("autocomplete", "off");
+    await page.keyboard.press("Escape");
+    await expect(editor).toBeHidden();
+  }
+});
+
 test("desktop and phone share the draft, including the actual destination and artwork", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#items");
   await page.locator(".page-add").click();
   const editor = page.locator("#editor");
-  await editor.getByLabel("Item name").fill("Car keys");
+  await editor.getByLabel("Item", { exact: true }).fill("Car keys");
   await page.keyboard.press("Tab");
   await expect(editor.getByLabel("Find a location")).toBeFocused();
+  await expect(editor.getByRole("searchbox")).toHaveAttribute("autocomplete", "off");
   await editor.getByLabel("Find a location").fill("drawer");
   await editor.getByRole("button", { name: "Garage / Drawer / A" }).click();
   await editor.getByRole("radio", { name: "Keys", exact: true }).check();
@@ -33,12 +54,12 @@ test("desktop and phone share the draft, including the actual destination and ar
   await editor.locator(".phone-done").click();
   await editor.getByLabel("Add another").check();
   await editor.getByRole("button", { name: "Save item" }).click();
-  await expect(editor.getByLabel("Item name")).toHaveValue("");
+  await expect(editor.getByLabel("Item", { exact: true })).toHaveValue("");
   await expect(editor.locator(".place-choice")).toContainText("Drawer / A");
   await editor.locator(".place-choice").click();
   await editor.getByLabel("Find a location").fill("bathroom");
   await editor.getByLabel("Find a location").press("Enter");
-  await editor.getByLabel("Item name").fill("Towel");
+  await editor.getByLabel("Item", { exact: true }).fill("Towel");
   await editor.getByLabel("Add another").uncheck();
   await editor.getByRole("button", { name: "Save item" }).click();
   await expect(editor).toBeHidden();
@@ -56,7 +77,7 @@ for (const width of [360, 1440]) {
     await page.goto("/#items");
     await page.locator(".page-add").click();
     const editor = page.locator("#editor");
-    await editor.getByLabel("Item name").fill("Keys");
+    await editor.getByLabel("Item", { exact: true }).fill("Keys");
     if (width === 360) await editor.locator(".place-choice").click();
     await editor.getByRole("button", { name: "Garage / Drawer / A" }).click();
     if (width === 360) await editor.locator(".phone-art").click();
@@ -81,7 +102,7 @@ for (const kind of ["item", "container"]) {
     await page.locator(".page-add").click();
     const editor = page.locator("#editor");
     const original = await page.evaluate(() => localStorage.getItem("haven-inventory"));
-    await editor.locator("[name=name]").fill("Draft");
+    await editor.locator("[name=inventoryLabel]").fill("Draft");
     await editor.locator("select").evaluate((el) => el.replaceChildren());
     await editor.getByRole("button", { name: "Save " + kind }).click();
     await expect(editor.getByRole("alert")).toContainText("Choose a valid location");

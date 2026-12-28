@@ -44,7 +44,7 @@ for (const action of ["switch", "rename", "delete"]) {
       await page.getByRole("button", { name: "Rename house", exact: true }).tap();
       const dialog = page.locator("#editor");
       await expect(dialog.getByRole("heading")).toHaveText("Rename house");
-      await page.getByRole("textbox", { name: "House name" }).fill("Main house");
+      await page.getByRole("textbox", { name: "House", exact: true }).fill("Main house");
       await dialog.getByRole("button", { name: "Save", exact: true }).tap();
       await expect(dialog).toBeHidden();
       await expect(page.locator("[data-house-name]")).toHaveText("Main house");

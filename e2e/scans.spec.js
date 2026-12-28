@@ -42,11 +42,11 @@ test("dark mode persists and item transfer updates search and room contents", as
     .getByRole("button", { name: "Add item", exact: true })
     .first()
     .click();
-  await page.getByRole("textbox", { name: "Item name" }).fill("Camera");
+  await page.getByRole("textbox", { name: "Item", exact: true }).fill("Camera");
   await page.getByRole("button", { name: "Save item", exact: true }).click();
   await page.getByRole("button", { name: "Haven home", exact: true }).click();
   await page.locator(".page-add[data-add-root]").click();
-  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Office");
+  await page.getByRole("textbox", { name: "Room", exact: true }).fill("Office");
   await page.getByRole("button", { name: "Save room", exact: true }).click();
   await page.getByRole("button", { name: "Open Living room", exact: true }).click();
   await page.getByRole("button", { name: "Settings for Camera", exact: true }).click();
@@ -70,9 +70,11 @@ test("imported scan supports item and container markers, persistence, backup and
   await openViewer(page);
   await importScan(page);
   await place(page, "item");
-  await page
-    .getByRole("textbox", { name: "Item name", exact: true })
-    .fill("Spare keys");
+  const item = page.getByRole("textbox", { name: "Item", exact: true });
+  await expect(item).toHaveAttribute("name", "inventoryLabel");
+  await expect(item).toHaveAttribute("autocomplete", "off");
+  await expect(page.locator(".marker-form textarea")).toHaveAttribute("autocomplete", "off");
+  await item.fill("Spare keys");
   await page
     .getByRole("textbox", { name: "Details", exact: true })
     .fill("By the door");
@@ -86,7 +88,7 @@ test("imported scan supports item and container markers, persistence, backup and
   await expect(page.locator(".scan-detail")).toHaveText("By the door");
   await place(page, "container");
   await page
-    .getByRole("textbox", { name: "Container name", exact: true })
+    .getByRole("textbox", { name: "Container", exact: true })
     .fill("Tool cabinet");
   await page.getByRole("button", { name: "Save marker" }).click();
   await page
@@ -122,7 +124,7 @@ test("imported scan supports item and container markers, persistence, backup and
   await download.saveAs("/tmp/haven-scans-backup.json");
   await page.getByRole("button", { name: "Haven home", exact: true }).click();
   await page.locator(".page-add[data-add-root]").click();
-  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Workshop");
+  await page.getByRole("textbox", { name: "Room", exact: true }).fill("Workshop");
   await page.getByRole("button", { name: "Save room", exact: true }).click();
   await page.getByRole("button", { name: "Open Living room", exact: true }).click();
   await page.getByRole("button", { name: "Settings for Spare keys", exact: true }).click();
@@ -173,7 +175,7 @@ test("unsupported camera scanning explains import fallback; mobile supports tap 
     .getByRole("button", { name: "Add item", exact: true })
     .click();
   await page
-    .getByRole("textbox", { name: "Item name", exact: true })
+    .getByRole("textbox", { name: "Item", exact: true })
     .fill("Book");
   await page.getByRole("button", { name: "Save marker" }).click();
   await expect(page.locator(".scan-dot")).toHaveCount(1);
@@ -369,7 +371,7 @@ test("depth failures explain recovery and keep the existing scan and its markers
   await openViewer(page);
   await importScan(page);
   await place(page, "item");
-  await page.getByRole("textbox", { name: "Item name", exact: true }).fill("Keep these keys");
+  await page.getByRole("textbox", { name: "Item", exact: true }).fill("Keep these keys");
   await page.getByRole("button", { name: "Save marker" }).click();
   await expect(page.getByRole("button", { name: "Item marker: Keep these keys", exact: true })).toBeVisible();
   const inventory = await page.evaluate(() => localStorage.getItem("haven-inventory"));

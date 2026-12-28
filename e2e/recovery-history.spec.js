@@ -30,7 +30,7 @@ async function seed(page, raw, failRead = false) {
 
 async function attemptRoom(page) {
   await page.getByRole("button", { name: "Add room", exact: true }).first().click();
-  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Must not overwrite saved data");
+  await page.getByRole("textbox", { name: "Room", exact: true }).fill("Must not overwrite saved data");
   await page.getByRole("button", { name: "Save room", exact: true }).click();
   await expect(page.locator("#editor")).toBeVisible();
   await page.locator("#editor").getByRole("button", { name: "Cancel", exact: true }).click();
@@ -45,7 +45,7 @@ for (const failure of ["malformed", "temporary read"]) {
     await attemptRoom(page);
     expect(await page.evaluate(() => localStorage.getItem("haven-inventory"))).toBe(raw);
     await startAddHouse(page);
-    await page.getByRole("textbox", { name: "House name" }).fill("Unsaved house");
+    await page.getByRole("textbox", { name: "House", exact: true }).fill("Unsaved house");
     await page.locator("#editor").getByRole("button", { name: "Add house", exact: true }).click();
     await expect(page.locator("#editor [data-settings-error]")).toBeVisible();
     await page.locator("#editor").getByRole("button", { name: "Cancel", exact: true }).click();
@@ -70,7 +70,7 @@ test("an explicit valid restore can replace unreadable saved data", async ({ pag
   await expect(page.locator("main > .warning")).toHaveCount(0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("haven-inventory")).items[0].name)).toBe("Lake keys");
   await startAddHouse(page);
-  await page.getByRole("textbox", { name: "House name" }).fill("Recovery complete");
+  await page.getByRole("textbox", { name: "House", exact: true }).fill("Recovery complete");
   await page.locator("#editor").getByRole("button", { name: "Add house", exact: true }).click();
   await expect(page.locator("[data-house-name]")).toHaveText("Recovery complete");
 });
@@ -161,7 +161,7 @@ test("account sign-in and sign-out cannot unlock unreadable guest data", async (
   await page.evaluate(async () => { await window.recoveryAuth({ uid: "alice", displayName: "Alice" }); });
   await expect(page.locator("main > .warning")).toHaveCount(0);
   await startAddHouse(page);
-  await page.getByRole("textbox", { name: "House name" }).fill("Account house");
+  await page.getByRole("textbox", { name: "House", exact: true }).fill("Account house");
   await page.locator("#editor").getByRole("button", { name: "Add house", exact: true }).click();
   await expect(page.locator("[data-house-name]")).toHaveText("Account house");
   await page.evaluate(async () => { await window.recoveryAuth(null); });

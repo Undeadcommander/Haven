@@ -21,7 +21,7 @@ function locations(index, select, openPane) {
     "section",
     "entry-places",
     `<h3>Location <small>${index.order.length} places</small></h3>
-    <div class="place-filter">${icon("search")}<input type="search" placeholder="Search rooms and containers" aria-label="Find a location"></div>
+    <div class="place-filter">${icon("search")}<input type="search" autocomplete="off" placeholder="Search rooms and containers" aria-label="Find a location"></div>
     <div class="place-list"></div><p class="empty-places" role="status" hidden>No locations found.</p>`,
   );
   const choice = button(
@@ -109,7 +109,7 @@ export function layoutEntry(dialog, kind, index, houseName, parent, repeat = fal
   const foot = q(".modal-actions"),
     submit = q("[type=submit]"),
     move = q(".import-existing");
-  const name = q("[name=name]"),
+  const name = q("[name=inventoryLabel]"),
     select = q("select"),
     notes = q("textarea"),
     colors = q(".color-picker");

@@ -78,7 +78,7 @@ test("Save stays in reach of a long form, and the page behind it stays put", asy
   for (let count = 0; count < 6; count++) await hand.swipe(200, 250, 450);
   expect(await scrolled(page)).toBe(place);
   await expect(save).toBeInViewport({ ratio: 1 });
-  await editor.getByLabel("Name").fill("Den");
+  await editor.getByLabel("Room", { exact: true }).fill("Den");
   await hand.tap(save);
   await expect(editor).toBeHidden();
   await expect(page.locator(".room-card").filter({ hasText: "Den" })).toHaveCount(1);

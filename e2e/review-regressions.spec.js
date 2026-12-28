@@ -197,7 +197,7 @@ test("large inventory pages stay bounded and search opens the page containing it
   await page.getByRole("searchbox").fill("Book 000");
   await page.locator(".search-result").click();
   await page.getByRole("button", { name: "Add item", exact: true }).first().click();
-  await page.getByRole("textbox", { name: "Item name" }).fill("Newly added book");
+  await page.getByRole("textbox", { name: "Item", exact: true }).fill("Newly added book");
   await page.getByRole("button", { name: "Save item", exact: true }).click();
   await expect(page.locator(".item-pagination")).toContainText("Page 3 of 3");
   await expect(page.locator(".item-row").last()).toContainText("Newly added book");

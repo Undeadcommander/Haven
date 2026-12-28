@@ -104,7 +104,8 @@ export class AccountSync {
       cached.revision >= 0
         ? cached
         : { inventory: initialState(), revision: 0, dirty: false };
-    this.replace(this.record.inventory, uid);
+    // A cache miss supplies starter rooms for offline use, not a saved board.
+    this.replace(this.record.inventory, uid, { provisional: this.record !== cached });
     if (this.storage.getItem(deletionKey(uid))) {
       this.signal("deleting", "Account deletion is unfinished. Sync is paused; open Account to finish deletion.");
       return;

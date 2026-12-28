@@ -50,7 +50,7 @@ const cardColors = (page, name) => page.getByRole("button", { name: `Open ${name
 test("room and container images can be chosen at creation and changed through gears", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Add room", exact: true }).first().click();
-  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Study");
+  await page.getByRole("textbox", { name: "Room", exact: true }).fill("Study");
   for (const color of ["sage", "sand", "blue", "rose", "mint", "lavender", "terracotta"]) {
     await page.getByRole("radio", { name: color, exact: true }).check();
     await artworkColors(page);
@@ -81,7 +81,7 @@ test("room and container images can be chosen at creation and changed through ge
   expect(await cardColors(page, "Study")).toEqual(lavender);
   await page.getByRole("button", { name: "Open Study", exact: true }).click();
   await page.getByRole("button", { name: "Add a container" }).click();
-  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Cabinet");
+  await page.getByRole("textbox", { name: "Container", exact: true }).fill("Cabinet");
   for (const color of ["sage", "sand", "blue", "rose", "mint", "lavender", "terracotta"]) {
     await page.getByRole("radio", { name: color, exact: true }).check();
     await artworkColors(page);
@@ -148,7 +148,7 @@ test("uploads persist, invalid files preserve the photo, and the living room pre
 test("a custom photo can be uploaded when creating a container", async ({ page }) => {
   await page.goto("/#room/living-room");
   await page.getByRole("button", { name: "Add a container" }).click();
-  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Photo box");
+  await page.getByRole("textbox", { name: "Container", exact: true }).fill("Photo box");
   await page.locator("[data-image-upload]").setInputFiles(photo);
   await expect(page.locator("[data-photo-editor]")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save container", exact: true })).toBeDisabled();
@@ -285,7 +285,7 @@ for (const kind of ["room", "container"]) {
     if (kind === "room") await page.getByRole("button", { name: "Add room", exact: true }).first().click();
     else await addContainer(page);
     const name = `Cropped ${kind}`;
-    await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
+    await page.getByRole("textbox", { name: kind === "room" ? "Room" : "Container", exact: true }).fill(name);
     await page.getByRole("button", { name: "Artwork", exact: true }).click();
     await page.getByRole("radio", { name: "rose", exact: true }).check();
     const file = await patternedPhoto(page);

@@ -36,8 +36,8 @@
 .entry-fields{grid-area:fields;display:grid;gap:17px;padding:var(--space) var(--space) 0;align-content:start}
 .entry-fields>label,.entry-body legend,.entry-art-head strong,.entry-places h3{display:block;font-size:13px;line-height:18px;min-width:0;font-weight:570}
 .entry-fields>label>span{font-size:12px;margin-left:6px}
-#editor .entry-body :is(input[name=name],select,textarea){margin-top:6px;min-height:40px;background:color-mix(in srgb,var(--input) 80%,var(--panel));border:1px solid var(--line-strong);border-radius:8px;font-size:14px;line-height:1.4;padding:10px 12px;font-weight:400}
-#editor .entry-body :is(input[name=name],select,textarea):focus{outline:1px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+#editor .entry-body :is(.entry-name input,select,textarea){margin-top:6px;min-height:40px;background:color-mix(in srgb,var(--input) 80%,var(--panel));border:1px solid var(--line-strong);border-radius:8px;font-size:14px;line-height:1.4;padding:10px 12px;font-weight:400}
+#editor .entry-body :is(.entry-name input,select,textarea):focus{outline:1px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
 #editor .entry-body select{padding-right:24px;max-width:100%}
 #editor .entry-body textarea{min-height:76px}
 .entry-fixed{display:flex;align-items:center;gap:8px;color:var(--muted-ink);font-size:13px;overflow-wrap:anywhere}
@@ -173,7 +173,7 @@ html:has(#editor[data-entry][open]){scrollbar-gutter:auto}
 .edit-picture{position:absolute;inset:0;display:flex;justify-content:end;align-items:end;border-radius:15px;color:var(--ink)}
 .edit-picture svg{width:23px;height:23px;border-radius:50%;padding:4px;background:var(--panel);border:1px solid var(--line-strong);transform:translate(3px,3px)}
 #editor[data-entry] .entry-name{min-width:0;flex:1;font-size:13px;font-weight:530;margin:0}
-#editor[data-entry] .entry-body input[name=name]{min-height:45px}
+#editor[data-entry] .entry-body .entry-name input{min-height:45px;font-weight:450}
 #editor[data-entry] .place-choice{display:flex;align-items:center;gap:13px;text-align:left;width:100%;border:1px solid var(--edge);padding:10px 12px;border-radius:12px;background:var(--surface);min-height:61px}
 .place-choice svg{flex:none;color:var(--muted-ink)}
 .place-choice svg:first-child{color:var(--accent);width:21px;height:21px}
@@ -227,7 +227,6 @@ html:has(#editor[data-entry][open]){scrollbar-gutter:auto}
 #editor[data-entry] .entry-art .image-option:has(:checked){border-color:var(--accent);background:var(--accent-soft)}
 #editor[data-entry] .entry-art .image-option .art-check{pointer-events:none}
 #editor[data-entry] .phone-back:focus:not(:focus-visible){outline:none}
-#editor[data-entry] .entry-body .entry-name input{font-weight:450}
 #editor[data-entry] .place-choice .destination bdi{font-weight:530}
 #editor[data-entry] .entry-body .place-row{font-weight:450}
 #editor[data-entry] .place-list{mask-image:linear-gradient(black calc(100% - 9px),transparent);padding-bottom:9px}
@@ -241,7 +240,7 @@ html:has(#editor[data-entry][open]){scrollbar-gutter:auto}
  #editor[data-entry] .entry-fields{display:contents}
  #editor[data-entry] .entry-sample{grid-column:1;grid-row:1}
  #editor[data-entry] .entry-name{grid-column:2;grid-row:1}
- #editor[data-entry] .entry-body :is(input[name=name],textarea){font-size:16px}
+ #editor[data-entry] .entry-body :is(.entry-name input,textarea){font-size:16px}
  #editor[data-entry] :is(.entry-fixed,.place-choice,.phone-tools,.entry-art,.entry-notes,.color-picker,.entry-places){grid-column:1/-1;grid-row:auto}
  #editor[data-entry] :is(.entry-location,.sample-copy,.modal-actions>[data-cancel],.import-existing>*,.entry-art-head #image-help,.entry-places h3){display:none}
  #editor[data-entry] .entry-art{padding:0}

@@ -82,7 +82,7 @@ test('audit: delete transition disposes active photo crop and cancellation leave
   await expect(dialog(page).locator('form')).toHaveCount(0);
   expect(await inventory(page)).toEqual(before);
   await page.locator('[data-edit-item="direct"]').click();
-  await expect(dialog(page).getByLabel('Item name')).toHaveValue(strange);
+  await expect(dialog(page).getByLabel('Item', { exact: true })).toHaveValue(strange);
   await dialog(page).getByRole('button', { name: 'Delete item', exact: true }).click();
   await page.keyboard.press('Enter');
   await expect(dialog(page)).not.toBeVisible();

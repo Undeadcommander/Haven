@@ -13,14 +13,14 @@ const save = async (page) => {
 test("every container and item picture can be chosen, and a new one survives a reload", async ({ page }) => {
   await page.goto("/#room/living-room");
   await page.getByRole("button", { name: "Add a container" }).click();
-  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Trips");
+  await page.getByRole("textbox", { name: "Container", exact: true }).fill("Trips");
   for (const name of images.containers) {
     await page.getByRole("radio", { name, exact: true }).check();
     await expect(page.locator("[data-image-preview] .room-art")).toBeVisible();
   }
   await save(page);
   await page.getByRole("button", { name: "Add item", exact: true }).first().click();
-  await page.getByRole("textbox", { name: "Item name" }).fill("Pillow");
+  await page.getByRole("textbox", { name: "Item", exact: true }).fill("Pillow");
   const drawings = new Set();
   for (const name of images.items) {
     await page.getByRole("radio", { name, exact: true }).check();

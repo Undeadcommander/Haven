@@ -42,7 +42,7 @@ test("gear edits container details and destination without entering it, and item
   await expect(page.getByLabel("Destination").locator("option")).toHaveText([
     "Bathroom", "Garage", "Living room (current)", "Living room / Shelf", "Office", "Office / Closet",
   ]);
-  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Media cabinet");
+  await page.getByRole("textbox", { name: "Container", exact: true }).fill("Media cabinet");
   await page.getByRole("textbox", { name: "Description" }).fill("Games and movies");
   await page.getByRole("radio", { name: "rose" }).check();
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -56,7 +56,7 @@ test("gear edits container details and destination without entering it, and item
   await expect(page.locator("h1")).toHaveText("Living room");
   await expect(card(page, "cabinet")).toHaveCount(0);
   await page.getByRole("button", { name: "Settings for Keys", exact: true }).click();
-  await page.getByRole("textbox", { name: "Item name" }).fill("Car keys");
+  await page.getByRole("textbox", { name: "Item", exact: true }).fill("Car keys");
   await page.getByRole("textbox", { name: "Description" }).fill("In the blue pouch");
   await page.getByRole("radio", { name: "blue" }).check();
   await page.getByRole("combobox", { name: "Location", exact: true }).selectOption("cabinet");

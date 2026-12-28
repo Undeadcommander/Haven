@@ -137,7 +137,16 @@ const account = setupAccount({
     matchLimits.clear();
     expanded.clear();
     visited.clear();
-    if (options.keepPage) {
+    if (waitingForInventory) {
+      // Do not resolve the original URL against provisional starter rooms.
+      const button = root.querySelector(".start-continue");
+      if (button && account.uid) button.textContent = "Open account";
+      const previousOwner = startPage?.state?.scope;
+      if (account.uid && (!options.keepPage || (previousOwner && previousOwner !== account.uid))) {
+        startPage = null;
+        history.replaceState(historyEntry(), "", "#");
+      }
+    } else if (options.keepPage) {
       // The first route may have run before the account's rooms were known.
       if (startPage) history.replaceState(startPage.state, "", startPage.hash || "#");
       route();
@@ -150,6 +159,7 @@ const account = setupAccount({
     inventoryChanges.dispatchEvent(new Event("replace"));
   },
 });
+let waitingForInventory = !account.ready;
 function save(next, options = {}) {
   return saveInventory(replaceHouseInventory(inventory, activeHouseId, pruneScanLinks(next)), options);
 }
@@ -244,11 +254,11 @@ function editHouse(houseId = null) {
     house ? "Rename house" : "Add a house",
     house ? "Choose a new name. All rooms, containers, items, and scans stay in this house."
       : "Keep each house’s rooms, containers, items, and scans in its own space. Switch houses anytime from the menu at the top.",
-    `<label>House name<input name="name" required maxlength="${MAX_HOUSE_NAME_LENGTH}" placeholder="e.g. Lake house" value="${esc(house?.name || "")}" autocomplete="off"></label><p class="warning" data-settings-error role="alert" hidden></p>`,
+    `<label>House<input name="inventoryLabel" required maxlength="${MAX_HOUSE_NAME_LENGTH}" placeholder="e.g. Lake house" value="${esc(house?.name || "")}" autocomplete="off"></label><p class="warning" data-settings-error role="alert" hidden></p>`,
     async (data, dialog, ownsEditor) => {
       try {
         const id = house ? house.id : newId();
-        const next = house ? renameHouse(inventory, id, data.get("name")) : addHouse(inventory, data.get("name"), id);
+        const next = house ? renameHouse(inventory, id, data.get("inventoryLabel")) : addHouse(inventory, data.get("inventoryLabel"), id);
         if (!await saveInventory(next)) {
           showSettingsError(dialog, `Could not save this house. ${saveFailure}`);
           return;
@@ -324,6 +334,7 @@ function viewContext() {
   };
 }
 function render(restoreY) {
+  const firstRender = root.firstElementChild?.classList.contains("start");
   cancelDrag();
   board.cancel();
   unbindHouseSwitcher();
@@ -365,10 +376,14 @@ function render(restoreY) {
   // On a page without the board, this takes back the height that the board gave the page.
   board.layout();
   showCurrent();
+  // The loading outline uses system fonts. Wait for the app fonts only once
+  // the first real page has requested them, including after a delayed sign-in.
+  if (firstRender) document.fonts?.ready.then(() => { showCurrent(); board.layout(); });
   if (typeof restoreY === "number") window.scrollTo(0, restoreY);
   navigation.after(previous);
 }
 matchMedia("(max-width:760px)").addEventListener("change", () => {
+  if (waitingForInventory) return;
   closePop();
   navigation.interrupt();
   arrangeNavigation(root);
@@ -405,8 +420,6 @@ window.addEventListener("resize", () => {
   board.layout();
   fitPop();
 });
-// Text gets wider once the fonts arrive.
-document.fonts?.ready.then(() => { showCurrent(); board.layout(); });
 // Typing updates only the results, so the search field keeps its focus and caret.
 function updateSearch() {
   if (current) return showSearch();
@@ -831,9 +844,9 @@ function editLocation(l, parent, chooseParent = false) {
     isRoom
       ? "Give this part of your home a name."
       : l ? "Update this container or choose a new destination." : "Create a home for the things inside this space.",
-    `<label>Name<input name="name" required maxlength="100" placeholder="${isRoom ? "e.g. Living room" : "e.g. Top drawer"}" value="${esc(l?.name || "")}"></label><label>Description <span>optional</span><textarea name="description" maxlength="500" placeholder="What makes this space yours?">${esc(l?.description || "")}</textarea></label>${colorFields(l?.color)}${imageFields(isRoom)}${l && !isRoom ? `<label>Destination<select name="parent">${destinationOptions(l.parentId, descendants(index, l.id))}</select></label><p class="modal-description">Changing destination moves everything inside. Pins showing the old position in other scans will be cleared.</p>` : ""}${chooseParent ? `<label>Location<select name="parent">${destinationOptions(null)}</select></label>` : ""}<p class="warning" data-settings-error role="alert" hidden></p>`,
+    `<label>${isRoom ? "Room" : "Container"}<input name="inventoryLabel" autocomplete="off" required maxlength="100" placeholder="${isRoom ? "e.g. Living room" : "e.g. Top drawer"}" value="${esc(l?.name || "")}"></label><label>Description <span>optional</span><textarea name="description" autocomplete="off" maxlength="500" placeholder="What makes this space yours?">${esc(l?.description || "")}</textarea></label>${colorFields(l?.color)}${imageFields(isRoom)}${l && !isRoom ? `<label>Destination<select name="parent">${destinationOptions(l.parentId, descendants(index, l.id))}</select></label><p class="modal-description">Changing destination moves everything inside. Pins showing the old position in other scans will be cleared.</p>` : ""}${chooseParent ? `<label>Location<select name="parent">${destinationOptions(null)}</select></label>` : ""}<p class="warning" data-settings-error role="alert" hidden></p>`,
     async (data, d, ownsEditor) => {
-      const name = data.get("name").trim();
+      const name = data.get("inventoryLabel").trim();
       if (!name) return;
       let next = state, image;
       const parentId = !l && !chooseParent ? parent : isRoom ? null : chosenPlace(data.get("parent"), l?.parentId, index.byId.get(l?.id)?.parentId);
@@ -886,9 +899,9 @@ function editItem(item, destination = current, repeat = false) {
   modal(
     item ? "Edit item" : "Add an item",
     "A little detail now makes it easy to find later.",
-    `<label>Item name<input name="name" required maxlength="150" placeholder="e.g. Spare keys" value="${esc(item?.name || "")}"></label><label>Description <span>optional · Where exactly?</span><textarea name="notes" maxlength="1000" placeholder="e.g. In the small blue box, behind the books">${esc(item?.notes || "")}</textarea></label><label>Location<select name="location">${state.locations.map((l) => `<option value="${esc(l.id)}" ${l.id === (item?.locationId || destination) ? "selected" : ""}>${esc(index.path(l.id))}</option>`).join("")}</select></label>${pinned ? '<p class="warning" data-pin-note hidden>Moving this item clears its pin from the 3D scan, so you can mark its new spot.</p>' : ""}${colorFields(item?.color)}${imageFields("item")}<p class="warning" data-settings-error role="alert" hidden></p>`,
+    `<label>Item<input name="inventoryLabel" autocomplete="off" required maxlength="150" placeholder="e.g. Spare keys" value="${esc(item?.name || "")}"></label><label>Description <span>optional · Where exactly?</span><textarea name="notes" autocomplete="off" maxlength="1000" placeholder="e.g. In the small blue box, behind the books">${esc(item?.notes || "")}</textarea></label><label>Location<select name="location">${state.locations.map((l) => `<option value="${esc(l.id)}" ${l.id === (item?.locationId || destination) ? "selected" : ""}>${esc(index.path(l.id))}</option>`).join("")}</select></label>${pinned ? '<p class="warning" data-pin-note hidden>Moving this item clears its pin from the 3D scan, so you can mark its new spot.</p>' : ""}${colorFields(item?.color)}${imageFields("item")}<p class="warning" data-settings-error role="alert" hidden></p>`,
     async (data, d, ownsEditor) => {
-      const name = data.get("name").trim();
+      const name = data.get("inventoryLabel").trim();
       if (!name) return;
       const entry = {
         id: item?.id || newId(),
@@ -1378,6 +1391,10 @@ function moveContainer(id) {
   };
 }
 function route(event) {
+  if (waitingForInventory) {
+    if (event) startPage = { state: history.state, hash: location.hash };
+    return;
+  }
   // The page being left is still on screen here, so its state can be kept.
   if (event) {
     rememberPage();
@@ -1434,7 +1451,7 @@ function route(event) {
 window.addEventListener("hashchange", route);
 window.addEventListener("popstate", route);
 document.addEventListener("keydown", (e) => {
-  if (document.querySelector("dialog[open]")) return;
+  if (waitingForInventory || document.querySelector("dialog[open]")) return;
   if (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) {
     e.preventDefault();
     focusSearch();
@@ -1465,6 +1482,7 @@ window.addEventListener("storage", (e) => {
   } catch {
     storageIssue = recoveryMessage;
     inventoryEpoch++;
+    if (waitingForInventory) return;
     render();
     toast(
       recoveryMessage,
@@ -1489,4 +1507,21 @@ board = setupRoomBoard(root, {
     ? `${index.byId.get(id).name} is now ${size.w} wide and ${size.h} tall.` : `${index.byId.get(id).name} is back to an automatic size.`),
 });
 cancelDrag = setupInventoryDrag(root, { getState: () => state, getIndex: () => index, onMove: dropInventory });
-route();
+if (waitingForInventory) {
+  // An offline account without a cache may never receive a server snapshot.
+  // Let the owner retry or sign out without offering edits to starter rooms.
+  const offer = setTimeout(() => {
+    const button = document.createElement("button");
+    button.className = "secondary start-continue";
+    button.textContent = account.uid ? "Open account" : "Continue on this device";
+    button.onclick = () => account.uid ? account.open() : showInventory();
+    root.querySelector(".start").append(button);
+  }, 5000);
+  function showInventory() {
+    if (!waitingForInventory) return;
+    clearTimeout(offer);
+    waitingForInventory = false;
+    route();
+  }
+  account.firstInventory.then(showInventory);
+} else route();

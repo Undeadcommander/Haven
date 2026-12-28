@@ -327,7 +327,7 @@ test("dragging the corner resizes a room, and the size survives a reload and an 
   await expect.poll(async () => (await room.boundingBox()).width).toBeLessThan(before.width - 100);
   await expect.poll(() => tilesOverlap(page)).toBe(false);
   await room.locator("[data-location-settings]").click();
-  await page.locator('#editor input[name="name"]').fill("Small lounge");
+  await page.locator('#editor input[name="inventoryLabel"]').fill("Small lounge");
   await page.locator('#editor').getByRole("button", { name: /^Save/ }).click();
   await expect(room.locator(".card-name")).toHaveText("Small lounge");
   expect(await savedSize(page, "room-0")).toEqual(size);
@@ -1214,7 +1214,7 @@ test("a layout that is still being saved leaves a form that was opened meanwhile
   const before = await savedSize(page, "room-1");
   await page.locator(".page-add").click();
   if (!await page.locator("#editor").isVisible()) await page.getByRole("button", { name: /room/i }).last().click();
-  const name = page.locator('#editor [name="name"]');
+  const name = page.locator('#editor [name="inventoryLabel"]');
   await name.fill("Attic");
   await page.evaluate(() => window.letSavesGo());
   await expect.poll(() => savedSize(page, "room-1")).not.toEqual(before);

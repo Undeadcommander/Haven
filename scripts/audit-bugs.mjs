@@ -19,7 +19,7 @@ async function seed(value) {
 }
 async function addRoom(name) {
   await page.locator('.page-add[data-add-root]').click();
-  await page.locator('#editor [name=name]').fill(name);
+  await page.locator('#editor [name=inventoryLabel]').fill(name);
   await page.locator('#editor button[type=submit]').click();
 }
 function sample() {
@@ -125,6 +125,6 @@ try {
 }
 async function addRoomClean(targetPage, name) {
   await targetPage.locator('.page-add[data-add-root]').click();
-  await targetPage.locator('#editor [name=name]').fill(name);
+  await targetPage.locator('#editor [name=inventoryLabel]').fill(name);
   await targetPage.locator('#editor button[type=submit]').click();
 }

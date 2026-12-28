@@ -412,7 +412,7 @@ export async function openScanViewer(locationId, api) {
       kind === "item"
         ? state.items.filter((i) => ids.has(i.locationId))
         : state.locations.filter((l) => l.id !== locationId && ids.has(l.id));
-    panel.innerHTML = `<button class="text-button" data-back-markers>← Cancel placement</button><h3>${kind === "item" ? "Add item marker" : "Mark a container"}</h3><form class="marker-form"><label>Choose an option<select name="mode"><option value="existing" ${candidates.length ? "" : "disabled"}>Link existing ${kind}</option><option value="new" ${candidates.length ? "" : "selected"}>Create new ${kind}</option></select></label><label data-existing>Existing ${kind}<select name="target">${candidates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)} — ${esc(index.path(kind === "item" ? t.locationId : t.id))}</option>`).join("")}</select></label><div data-new><label>${kind === "item" ? "Item" : "Container"} name<input name="name" maxlength="150"></label><label>${kind === "item" ? "Details" : "Description"}<textarea name="details" maxlength="1000"></textarea></label></div><p class="scan-muted">${kind === "item" ? "New items are added to this space. Existing items keep their current container." : "New containers are created inside this space. Open a container marker to add items or nested containers."}</p><button class="primary" type="submit">Save marker</button></form>`;
+    panel.innerHTML = `<button class="text-button" data-back-markers>← Cancel placement</button><h3>${kind === "item" ? "Add item marker" : "Mark a container"}</h3><form class="marker-form"><label>Choose an option<select name="mode"><option value="existing" ${candidates.length ? "" : "disabled"}>Link existing ${kind}</option><option value="new" ${candidates.length ? "" : "selected"}>Create new ${kind}</option></select></label><label data-existing>Existing ${kind}<select name="target">${candidates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)} — ${esc(index.path(kind === "item" ? t.locationId : t.id))}</option>`).join("")}</select></label><div data-new><label>${kind === "item" ? "Item" : "Container"}<input name="inventoryLabel" autocomplete="off" maxlength="150"></label><label>${kind === "item" ? "Details" : "Description"}<textarea name="details" autocomplete="off" maxlength="1000"></textarea></label></div><p class="scan-muted">${kind === "item" ? "New items are added to this space. Existing items keep their current container." : "New containers are created inside this space. Open a container marker to add items or nested containers."}</p><button class="primary" type="submit">Save marker</button></form>`;
     const form = panel.querySelector("form"),
       mode = form.elements.mode;
     selectedMarkerId = null;
@@ -434,7 +434,7 @@ export async function openScanViewer(locationId, api) {
       const isNew = mode.value === "new";
       panel.querySelector("[data-new]").hidden = !isNew;
       panel.querySelector("[data-existing]").hidden = isNew;
-      form.elements.name.required = isNew;
+      form.elements.inventoryLabel.required = isNew;
     };
     toggle();
     mode.onchange = toggle;
@@ -455,9 +455,9 @@ export async function openScanViewer(locationId, api) {
       let targetId = form.elements.target.value,
         next = { ...s };
       if (mode.value === "new") {
-        const name = form.elements.name.value.trim();
+        const name = form.elements.inventoryLabel.value.trim();
         if (!name) {
-          form.elements.name.focus();
+          form.elements.inventoryLabel.focus();
           return;
         }
         targetId = newId();

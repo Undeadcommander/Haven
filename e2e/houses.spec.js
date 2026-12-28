@@ -20,7 +20,7 @@ async function chooseHouse(page, name) {
 
 async function createHouse(page, name) {
   await startAddHouse(page);
-  await page.getByRole("textbox", { name: "House name" }).fill(name);
+  await page.getByRole("textbox", { name: "House", exact: true }).fill(name);
   await page.locator("#editor").getByRole("button", { name: "Add house", exact: true }).click();
   await expect(page.locator("#editor")).not.toBeVisible();
   await expect(page.locator("[data-house-name]")).toHaveText(name);
@@ -43,7 +43,7 @@ test("renaming the current house preserves contents and selection across reloads
   await page.locator("[data-house-toggle]").click();
   await page.getByRole("button", { name: "Rename house", exact: true }).click();
   const dialog = page.locator("#editor");
-  const name = page.getByRole("textbox", { name: "House name" });
+  const name = page.getByRole("textbox", { name: "House", exact: true });
   await expect(name).toHaveValue("Lake house");
   await name.fill("Cancelled name");
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -78,7 +78,7 @@ test("renaming validates names and does not apply failed storage writes", async 
   await page.locator("[data-house-toggle]").click();
   await page.getByRole("button", { name: "Rename house", exact: true }).click();
   const dialog = page.locator("#editor");
-  const name = page.getByRole("textbox", { name: "House name" });
+  const name = page.getByRole("textbox", { name: "House", exact: true });
   await expect(name).toHaveAttribute("maxlength", "80");
   await name.fill(" my HOME ");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
@@ -116,12 +116,12 @@ test("legacy inventory stays intact while users create and switch isolated house
   await expect(page.locator(".room-card")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add your first room", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add room", exact: true }).first().click();
-  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Cabin");
+  await page.getByRole("textbox", { name: "Room", exact: true }).fill("Cabin");
   await page.getByRole("button", { name: "Save room", exact: true }).click();
   await page.getByRole("button", { name: "Open Cabin", exact: true }).click();
   await page.getByRole("button", { name: "Add item", exact: true }).first().click();
   await expect(page.locator('select[name="location"] option')).toHaveText(["Cabin"]);
-  await page.getByRole("textbox", { name: "Item name" }).fill("Lake paddle");
+  await page.getByRole("textbox", { name: "Item", exact: true }).fill("Lake paddle");
   await page.getByRole("button", { name: "Save item", exact: true }).click();
 
   await chooseHouse(page, "My home");
@@ -204,10 +204,10 @@ test("house names and failed storage writes never create phantom houses", async 
   await page.goto("/");
   await startAddHouse(page);
   const dialog = page.locator("#editor");
-  await page.getByRole("textbox", { name: "House name" }).fill(" my HOME ");
+  await page.getByRole("textbox", { name: "House", exact: true }).fill(" my HOME ");
   await dialog.getByRole("button", { name: "Add house", exact: true }).click();
   await expect(dialog.locator("[data-settings-error]")).toContainText("already exists");
-  await page.getByRole("textbox", { name: "House name" }).fill("   ");
+  await page.getByRole("textbox", { name: "House", exact: true }).fill("   ");
   await dialog.getByRole("button", { name: "Add house", exact: true }).click();
   await expect(dialog.locator("[data-settings-error]")).toContainText("name");
   await page.evaluate(() => {
@@ -217,7 +217,7 @@ test("house names and failed storage writes never create phantom houses", async 
       return original.call(this, key, value);
     };
   });
-  await page.getByRole("textbox", { name: "House name" }).fill("Unsaved house");
+  await page.getByRole("textbox", { name: "House", exact: true }).fill("Unsaved house");
   await dialog.getByRole("button", { name: "Add house", exact: true }).click();
   await expect(dialog.locator("[data-settings-error]")).toContainText("Could not save");
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -328,7 +328,7 @@ test("accounts and guests keep separate house collections and selection without 
   await createHouse(page, "City house");
   await page.locator("[data-house-toggle]").click();
   await page.getByRole("button", { name: "Rename house", exact: true }).click();
-  await page.getByRole("textbox", { name: "House name" }).fill("City apartment");
+  await page.getByRole("textbox", { name: "House", exact: true }).fill("City apartment");
   await page.locator("#editor").getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator("[data-house-name]")).toHaveText("City apartment");
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("haven-account:alice"))?.dirty)).toBe(false);
