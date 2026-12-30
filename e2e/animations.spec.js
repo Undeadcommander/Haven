@@ -66,6 +66,54 @@ for (const [name, size] of [["desktop", { width: 1440, height: 900 }], ["phone",
       await page.goto("/");
     });
 
+    // Reads where each sliding part starts, right after a tap, and whether the
+    // old view leaves as a picture.
+    const slideAfter = (page, tap) => page.evaluate((tap) => {
+      document.querySelector(tap).click();
+      const starts = document.getAnimations().filter((a) => a.id === "haven-nav" && a.playState === "running")
+        .map((a) => ({ part: a.effect.target, x: parseFloat(a.effect.getKeyframes()[0].translate) }))
+        .filter(({ x }) => x);
+      return {
+        picture: Boolean(document.querySelector(".slide-out")),
+        title: starts.find(({ part }) => part.matches(".studio-title"))?.x,
+        nested: starts.some(({ part }) => starts.some((other) => other.part !== part && other.part.contains(part))),
+        moved: starts.filter(({ part }) => !part.closest(".slide-out")).map(({ x }) => Math.sign(x)),
+      };
+    }, tap);
+
+    test("a container slides back to Home and sideways to another room in room order", async ({ page }) => {
+      await page.goto("/#room/box");
+      await expect(page.locator(".studio-title")).toContainText("Box");
+      await page.waitForTimeout(700);
+      const home = await slideAfter(page, ".dock [data-home]");
+      expect(home.picture).toBe(true);
+      expect(home.moved.length).toBeGreaterThan(0);
+      expect(new Set(home.moved)).toEqual(new Set([-1]));
+
+      await page.goto("/#room/box");
+      await expect(page.locator(".studio-title")).toContainText("Box");
+      await page.waitForTimeout(700);
+      // Attic comes after Shed, the room Box is in, so it arrives from the right.
+      const sideways = await slideAfter(page, '.room-switcher [data-open="attic"]');
+      expect(sideways.picture).toBe(true);
+      expect(sideways.title).toBeGreaterThan(0);
+      expect(new Set(sideways.moved)).toEqual(new Set([1]));
+    });
+
+    test("a room chip tapped during a tab slide does not stack a second slide", async ({ page }) => {
+      // Room chips show once containers are in more than one room.
+      await page.evaluate((data) => {
+        data.locations.push({ id: "trunk", parentId: "attic", name: "Trunk", description: "", color: "blue" });
+        localStorage.setItem("haven-inventory", JSON.stringify(data));
+      }, inventory);
+      await page.reload();
+      await page.locator(".dock [data-all-containers]").click();
+      await page.waitForTimeout(50);
+      const chip = await slideAfter(page, '[data-container-room="shed"]');
+      expect(chip.nested).toBe(false);
+      await expect(page.locator(".slide-out, .transition-copy")).toHaveCount(0);
+    });
+
     test("Rooms returns home even during a container reveal", async ({ page }) => {
       await page.locator('.card-open[data-open="shed"]').click();
       await expect(page.locator(".depth-history")).toHaveCount(0);

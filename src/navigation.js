@@ -303,7 +303,9 @@ export function createNavigation(root) {
       if (old.current && current && old.current !== current) old.title = hold(root.querySelector(".studio-title"));
       if ((sameSpot && old.mode === roomMode) || (current && old.current && old.mode !== roomMode))
         old.held = hold(contentIn(surface));
-      else if (current && old.current && isRoom(current) && isRoom(old.current)) old.held = hold(surface);
+      else if (current && old.current && isRoom(current) && isRoom(index.rootOf.get(old.current)) &&
+        index.rootOf.get(old.current) !== current)
+        old.held = hold(surface);
       else if (!current) old.held = hold(surface);
     }
     return old;
@@ -703,11 +705,17 @@ export function createNavigation(root) {
   function afterRender(old) {
     previous = { view, current, mode: roomMode, page: itemPage, house: activeHouseId };
     if (!old || !active() || !old.pills) return;
-    const up = old.current !== current && (!current || (old.current && index.contains(current, old.current)));
+    // A place that was just deleted can only have been left by stepping out of it.
+    const up =
+      old.current !== current &&
+      (!current || (old.current && (index.contains(current, old.current) || !index.byId.has(old.current))));
     const rooms = index.children.get(null) || [],
       rank = (id) => rooms.findIndex((r) => r.id === id);
+    // Picking another room, also from inside a container, is a step sideways in
+    // the order of the rooms the two places belong to.
+    const from = index.rootOf.get(old.current);
     const side =
-      old.mode !== roomMode || (!current && !old.current) || (rank(current) >= 0 && rank(old.current) >= 0);
+      old.mode !== roomMode || (!current && !old.current) || (rank(current) >= 0 && rank(from) >= 0 && !up);
     const surface = area();
     if (current && old.current && !up && !side && !old.source && old.current !== current) {
       old.source = rect(root.querySelector(".container-chips [aria-current=true]"));
@@ -724,11 +732,11 @@ export function createNavigation(root) {
       old.view === view && old.current === current && old.mode === roomMode && Math.sign(itemPage - old.page);
     if (old.enter || old.leave) depth(surface, old, old.leave);
     else if (pageTurn) slideIn([contentIn(surface)], pageTurn, undefined, old.held);
-    else if (old.current && !current && view !== "rooms") slideIn(pageParts(surface), tabTurn || -1, undefined, old.held);
+    else if (old.current && !current) slideIn(pageParts(surface), tabTurn || -1, undefined, old.held);
     else if (side && current && old.current) {
       if (old.mode !== roomMode) slideIn([contentIn(surface)], roomMode === "grid" ? 1 : -1, undefined, old.held);
       else {
-        const turn = Math.sign(rank(current) - rank(old.current)) || 1;
+        const turn = Math.sign(rank(current) - rank(from)) || 1;
         slideIn([surface], turn, undefined, old.held);
         slideIn([root.querySelector(".studio-title")], turn, 22, old.title);
       }
@@ -745,7 +753,12 @@ export function createNavigation(root) {
   }
   function listMotion(dir = 0, held) {
     const el = listed();
-    if (el && active()) slideIn([contentIn(el)], dir, undefined, held);
+    if (!el || !active()) return;
+    const content = contentIn(el);
+    // A slide still running around the list would add its offset to this one.
+    for (const a of document.getAnimations())
+      if (a.id === "haven-nav" && a.effect?.target?.contains?.(content)) a.cancel();
+    slideIn([content], dir, undefined, held);
   }
   root.addEventListener(
     "click",
